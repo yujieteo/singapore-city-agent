@@ -240,13 +240,17 @@ def build_evolved_tier_variant(bid: str) -> Building:
         add_hdb_corridor(b, storeys=b.storeys[1:], side="front", corridor_depth=1.45, units_per_floor=4)
         add_rooftop_water_tank(b, tank_count=2, tank_radius=1.4, with_solar=False)
     else:
-        b.storeys[0].set_wall_material(SG_MATERIALS["granite_base"])
-        for st in b.storeys[1:]:
-            st.set_wall_material(SG_MATERIALS["limestone"])
-        add_louvered_shutters(b, storeys=b.storeys[1:], side="front", bays=8, with_fanlight=True, shutter_material=SG_MATERIALS["steel_dark"])
-        add_bracketed_cornice(b, storey=b.storeys[-1], side="all", projection=0.55, bracket_count=14, material=SG_MATERIALS["limestone"])
-        # Simple dome without drum columns
-        b.attach("evo_dome", gm.translate(gm.dome(6.2, 5.8, sections=20, rings=10), (0, 0, b.total_height)), SG_MATERIALS["copper_patina"], level=4, semantic_class="roof")
+        for zn in ("supreme_court", "city_hall"):
+            sts = b.storeys_by_zone(zn)
+            if not sts:
+                continue
+            sts[0].set_wall_material(SG_MATERIALS["granite_base"])
+            for st in sts[1:]:
+                st.set_wall_material(SG_MATERIALS["limestone"])
+            add_louvered_shutters(b, storeys=sts[1:], side="front", bays=6, with_fanlight=True, shutter_material=SG_MATERIALS["steel_dark"], name_prefix=f"evo_{zn}_win")
+            add_bracketed_cornice(b, storey=sts[-1], side="all", projection=0.55, bracket_count=12, material=SG_MATERIALS["limestone"], name_prefix=f"evo_{zn}_cornice")
+        # Simple dome without drum columns or golden filigree canopy
+        b.attach("evo_dome", gm.translate(gm.dome(6.2, 5.8, sections=20, rings=10), (-18.0, 0, b.total_height)), SG_MATERIALS["copper_patina"], level=4, semantic_class="roof")
     b.build_shells()
     return b
 
@@ -290,6 +294,10 @@ def main() -> int:
                 "address": bm["address"],
                 "lat": b.spec.site.lat,
                 "lon": b.spec.site.lon,
+                "map_scale_xz": float(bm.get("map_scale_xz", 1.0)),
+                "map_scale_y": float(bm.get("map_scale_y", 1.0)),
+                "map_yaw_deg": float(bm.get("map_yaw_deg", 0.0)),
+                "hero_radius_m": float(bm.get("hero_radius_m", 34.0)),
                 "osm_id": b.spec.site.osm_id,
                 "summary": bm["summary"],
                 "storeys": len(b.storeys),

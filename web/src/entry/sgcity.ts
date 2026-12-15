@@ -23,6 +23,7 @@ import {
 import { BldViewer, loadBldPayload, type BldPayload, type LookMode } from "../sgcity/webgl.ts";
 
 const DATA_ROOT = "/singapore-city-agent/data";
+const ASSET_VER = "v8";
 
 interface BuildingEntry {
   id: string;
@@ -32,6 +33,10 @@ interface BuildingEntry {
   address: string;
   lat: number;
   lon: number;
+  map_scale_xz?: number;
+  map_scale_y?: number;
+  map_yaw_deg?: number;
+  hero_radius_m?: number;
   osm_id: string;
   summary: string;
   storeys: number;
@@ -353,11 +358,11 @@ async function init(): Promise<void> {
   let overview: IslandOverview;
   try {
     [manifest, overview] = await Promise.all([
-      fetch(`${DATA_ROOT}/manifest.json`).then((r) => {
+      fetch(`${DATA_ROOT}/manifest.json?v=${ASSET_VER}`).then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json() as Promise<Manifest>;
       }),
-      fetchGzipJson<IslandOverview>(`${DATA_ROOT}/island/overview.json.gz`),
+      fetchGzipJson<IslandOverview>(`${DATA_ROOT}/island/overview.json.gz?v=${ASSET_VER}`),
     ]);
   } catch (err) {
     mount.innerHTML = `<p>Could not load Singapore City Agent data (${escapeHtml(String(err))}).</p>`;
@@ -513,7 +518,7 @@ async function init(): Promise<void> {
   // Pre-warm flagship articulated URDF models during idle time so switching landmarks is instantaneous!
   setTimeout(() => {
     for (const b of manifest.buildings.slice(0, 6)) {
-      void loadBldPayload(`${DATA_ROOT}/${b.file}`).catch(() => {});
+      void loadBldPayload(`${DATA_ROOT}/${b.file}?v=${ASSET_VER}`).catch(() => {});
     }
   }, 1500);
 }
@@ -598,6 +603,11 @@ function setupIslandMap(
     lat: b.lat,
     lon: b.lon,
     heightM: b.height_m,
+    file: b.file,
+    mapScaleXZ: b.map_scale_xz ?? 1,
+    mapScaleY: b.map_scale_y ?? 1,
+    mapYawDeg: b.map_yaw_deg ?? 0,
+    heroRadiusM: b.hero_radius_m ?? 34,
   }));
   map.initOverview(overview, heroPins);
 
@@ -671,7 +681,7 @@ function setupIslandMap(
     if (searchRows || searchLoading) return;
     searchLoading = true;
     try {
-      searchRows = await fetchGzipJson<SearchRow[]>(`${DATA_ROOT}/island/search.json.gz`);
+      searchRows = await fetchGzipJson<SearchRow[]>(`${DATA_ROOT}/island/search.json.gz?v=${ASSET_VER}`);
     } catch {
       searchRows = [];
     }
@@ -852,7 +862,7 @@ function setupMainViewer(manifest: Manifest): (id: string) => void {
     renderMeta(found);
     hud.textContent = `Loading ${found.item.name}…`;
     try {
-      const payload = await loadBldPayload(`${DATA_ROOT}/${found.item.file}`);
+      const payload = await loadBldPayload(`${DATA_ROOT}/${found.item.file}?v=${ASSET_VER}`);
       currentPayload = payload;
       viewer.loadPayload(payload);
       viewer.setArticulation(Number(slider.value));
@@ -1010,7 +1020,7 @@ function setupComparisonSection(manifest: Manifest): void {
         },
       });
       viewers.push(v);
-      void loadBldPayload(`${DATA_ROOT}/${tier.file}`).then((p) => v.loadPayload(p));
+      void loadBldPayload(`${DATA_ROOT}/${tier.file}?v=${ASSET_VER}`).then((p) => v.loadPayload(p));
     });
   };
 
@@ -1122,7 +1132,7 @@ function setupHierarchySection(manifest: Manifest): void {
         <span>Triangles: ${fmtInt(h.triangles)}</span>
       </div>`;
     hud.textContent = `Loading ${h.label}…`;
-    const payload = await loadBldPayload(`${DATA_ROOT}/${h.file}`);
+    const payload = await loadBldPayload(`${DATA_ROOT}/${h.file}?v=${ASSET_VER}`);
     viewer.loadPayload(payload, { preserveAngles });
     viewer.setHighlightMoving(h.articulate);
     viewer.setPlayArticulation(h.articulate);
@@ -1181,7 +1191,7 @@ function setupSkillSection(manifest: Manifest): void {
       </div>
       <pre class="sgc-code">${escapeHtml(sk.signature)}</pre>`;
     hud.textContent = `Loading ${sk.id} on canonical 4-storey host…`;
-    const payload = await loadBldPayload(`${DATA_ROOT}/${sk.file}`);
+    const payload = await loadBldPayload(`${DATA_ROOT}/${sk.file}?v=${ASSET_VER}`);
     viewer.loadPayload(payload);
     const hasJoints = payload.stats.joints > 0;
     viewer.setHighlightMoving(hasJoints);
@@ -1255,7 +1265,7 @@ function setupStreetSection(manifest: Manifest): void {
       });
     }
     hud.textContent = `Loading ${st.title}…`;
-    const payload = await loadBldPayload(`${DATA_ROOT}/${v.file}`);
+    const payload = await loadBldPayload(`${DATA_ROOT}/${v.file}?v=${ASSET_VER}`);
     viewer.loadPayload(payload);
     hud.textContent = `${st.title} (Variant ${varIdx + 1}) · ${fmtInt(v.triangles)} tris`;
   };

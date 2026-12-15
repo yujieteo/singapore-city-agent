@@ -26,11 +26,12 @@ self.onmessage = async (ev: MessageEvent<WorkerMsg>) => {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
 
     let data: SpatialTile;
-    if (url.endsWith(".sgt.gz")) {
+    const cleanUrl = url.split("?")[0]!;
+    if (cleanUrl.endsWith(".sgt.gz")) {
       const ds = new DecompressionStream("gzip");
       const rawBuf = await new Response(resp.body!.pipeThrough(ds)).arrayBuffer();
       data = decodeSgt4Tile(rawBuf);
-    } else if (url.endsWith(".json.gz")) {
+    } else if (cleanUrl.endsWith(".json.gz")) {
       const ds = new DecompressionStream("gzip");
       const text = await new Response(resp.body!.pipeThrough(ds)).text();
       data = JSON.parse(text) as SpatialTile;

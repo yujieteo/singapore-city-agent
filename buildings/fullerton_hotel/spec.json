@@ -4,23 +4,23 @@
     "name": "The Fullerton Hotel Singapore",
     "district": "Marina Bay",
     "address": "1 Fullerton Square, Singapore 049178",
-    "lat": 1.2862,
-    "lon": 103.853,
+    "lat": 1.28627,
+    "lon": 103.85286,
     "footprint": [
       [
-        -20.0,
+        -22.0,
         -12.0
       ],
       [
-        20.0,
+        22.0,
         -12.0
       ],
       [
-        20.0,
+        22.0,
         12.0
       ],
       [
-        -20.0,
+        -22.0,
         12.0
       ]
     ],
@@ -73,19 +73,19 @@
       "name": "main",
       "polygon": [
         [
-          -20.0,
+          -22.0,
           -12.0
         ],
         [
-          20.0,
+          22.0,
           -12.0
         ],
         [
-          20.0,
+          22.0,
           12.0
         ],
         [
-          -20.0,
+          -22.0,
           12.0
         ]
       ],
@@ -123,8 +123,8 @@
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Neoclassical Palladian landmark wrapped in giant-order fluted Doric colonnades above a rusticated granite arcade base, topped by a bold bracketed cornice, rooftop balustrade, and pedimented riverfront portico.",
-  "appearance_notes": "Neoclassical Palladian landmark wrapped in giant-order fluted Doric colonnades above a rusticated granite arcade base, topped by a bold bracketed cornice, rooftop balustrade, and pedimented riverfront portico.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Monumental Shanghai-plaster Neoclassical Palladian landmark by Keys & Dowdeswell wrapped in giant-order fluted Doric colonnades over deep shaded loggias and a rusticated granite arcade base, crowned by a grand riverfront pediment, classical rooftop balustrade, glazed barrel-vault atrium roof, and the historic octagonal Fullerton Lighthouse cupola.",
+  "appearance_notes": "Monumental Shanghai-plaster Neoclassical Palladian landmark by Keys & Dowdeswell wrapped in giant-order fluted Doric colonnades over deep shaded loggias and a rusticated granite arcade base, crowned by a grand riverfront pediment, classical rooftop balustrade, glazed barrel-vault atrium roof, and the historic octagonal Fullerton Lighthouse cupola.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

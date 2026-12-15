@@ -4,24 +4,24 @@
     "name": "Raffles Hotel Singapore",
     "district": "Civic District",
     "address": "1 Beach Road, Singapore 189673",
-    "lat": 1.2949,
-    "lon": 103.8545,
+    "lat": 1.29487,
+    "lon": 103.8544,
     "footprint": [
       [
-        -18.0,
-        -9.0
+        -21.0,
+        -14.0
       ],
       [
-        18.0,
-        -9.0
+        21.0,
+        -14.0
       ],
       [
-        18.0,
-        9.0
+        21.0,
+        14.0
       ],
       [
-        -18.0,
-        9.0
+        -21.0,
+        14.0
       ]
     ],
     "osm_id": "way/254815992",
@@ -40,20 +40,20 @@
       "name": "main",
       "polygon": [
         [
-          -18.0,
-          -9.0
+          -21.0,
+          -14.0
         ],
         [
-          18.0,
-          -9.0
+          21.0,
+          -14.0
         ],
         [
-          18.0,
-          9.0
+          21.0,
+          -1.0
         ],
         [
-          -18.0,
-          9.0
+          -21.0,
+          -1.0
         ]
       ],
       "z_min": 0.0,
@@ -61,6 +61,60 @@
       "role": "main",
       "roof_shape": "hipped",
       "roof_height": 3.0,
+      "surveyed": true
+    },
+    {
+      "name": "west_wing",
+      "polygon": [
+        [
+          -21.0,
+          -2.0
+        ],
+        [
+          -10.5,
+          -2.0
+        ],
+        [
+          -10.5,
+          14.0
+        ],
+        [
+          -21.0,
+          14.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 14.4,
+      "role": "wing",
+      "roof_shape": "hipped",
+      "roof_height": 2.8,
+      "surveyed": true
+    },
+    {
+      "name": "east_wing",
+      "polygon": [
+        [
+          10.5,
+          -2.0
+        ],
+        [
+          21.0,
+          -2.0
+        ],
+        [
+          21.0,
+          14.0
+        ],
+        [
+          10.5,
+          14.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 14.4,
+      "role": "wing",
+      "roof_shape": "hipped",
+      "roof_height": 2.8,
       "surveyed": true
     }
   ],
@@ -88,10 +142,58 @@
       "zone": "main",
       "z_start": null,
       "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "west_wing",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 1,
+      "height": 4.6,
+      "zone": "west_wing",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 4.6,
+      "zone": "west_wing",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "east_wing",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 1,
+      "height": 4.6,
+      "zone": "east_wing",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 4.6,
+      "zone": "east_wing",
+      "z_start": null,
+      "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Grand 3-storey Neo-Renaissance white colonial palace with cast-iron porte-coch\u00e8re, two-tier arched veranda colonnades with turned balusters, green louvered shutters, bracketed cornices, and pitched terracotta roofs.",
-  "appearance_notes": "Grand 3-storey Neo-Renaissance white colonial palace with cast-iron porte-coch\u00e8re, two-tier arched veranda colonnades with turned balusters, green louvered shutters, bracketed cornices, and pitched terracotta roofs.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Grand U-shaped 3-storey Neo-Renaissance white colonial palace by R.A.J. Bidwell framing the landscaped Palm Court and Victorian fountain, with cast-iron porte-coch\u00e8re, central Palladian pediment, two-tier arched veranda colonnades with turned balusters, green louvered shutters, corner mansard turrets, and pitched terracotta roofs.",
+  "appearance_notes": "Grand U-shaped 3-storey Neo-Renaissance white colonial palace by R.A.J. Bidwell framing the landscaped Palm Court and Victorian fountain, with cast-iron porte-coch\u00e8re, central Palladian pediment, two-tier arched veranda colonnades with turned balusters, green louvered shutters, corner mansard turrets, and pitched terracotta roofs.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

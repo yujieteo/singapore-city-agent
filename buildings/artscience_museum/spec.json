@@ -8,20 +8,20 @@
     "lon": 103.8593,
     "footprint": [
       [
-        -16.0,
-        -16.0
+        -17.0,
+        -17.0
       ],
       [
-        16.0,
-        -16.0
+        17.0,
+        -17.0
       ],
       [
-        16.0,
-        16.0
+        17.0,
+        17.0
       ],
       [
-        -16.0,
-        16.0
+        -17.0,
+        17.0
       ]
     ],
     "osm_id": "way/827855854",
@@ -46,27 +46,27 @@
       "name": "main",
       "polygon": [
         [
-          -7.0,
-          -7.0
+          -6.5,
+          -6.5
         ],
         [
-          7.0,
-          -7.0
+          6.5,
+          -6.5
         ],
         [
-          7.0,
-          7.0
+          6.5,
+          6.5
         ],
         [
-          -7.0,
-          7.0
+          -6.5,
+          6.5
         ]
       ],
       "z_min": 0.0,
-      "z_max": 12.0,
+      "z_max": 11.0,
       "role": "main",
       "roof_shape": "curved",
-      "roof_height": 12.0,
+      "roof_height": 15.0,
       "surveyed": true
     }
   ],
@@ -74,7 +74,7 @@
     {
       "role": "base",
       "count": 1,
-      "height": 4.5,
+      "height": 4.2,
       "zone": "main",
       "z_start": null,
       "wall_thickness": 0.28
@@ -82,14 +82,14 @@
     {
       "role": "shaft",
       "count": 2,
-      "height": 3.75,
+      "height": 3.4,
       "zone": "main",
       "z_start": null,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Ten-petal lotus-inspired museum radiating asymmetrically upward from a circular water-lily reflecting pond plinth, with sculpted white curved gallery fingers, angled skylight tips, and operable glass entry doors.",
-  "appearance_notes": "Ten-petal lotus-inspired museum radiating asymmetrically upward from a circular water-lily reflecting pond plinth, with sculpted white curved gallery fingers, angled skylight tips, and operable glass entry doors.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Moshe Safdie's 'Welcoming Hand of Singapore': ten wide asymmetric cupped white FRP lotus petals with angled skylight tips radiating around a recessed central rainwater oculus dish, hovering on ten diagonal steel struts above a circular emerald water-lily reflecting pond dotted with lily pads and a glazed waterfront entry pavilion.",
+  "appearance_notes": "Moshe Safdie's 'Welcoming Hand of Singapore': ten wide asymmetric cupped white FRP lotus petals with angled skylight tips radiating around a recessed central rainwater oculus dish, hovering on ten diagonal steel struts above a circular emerald water-lily reflecting pond dotted with lily pads and a glazed waterfront entry pavilion.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

@@ -142,6 +142,10 @@ export interface HeroPin {
   lon: number;
   heightM: number;
   file?: string;
+  mapScaleXZ?: number;
+  mapScaleY?: number;
+  mapYawDeg?: number;
+  heroRadiusM?: number;
 }
 
 export interface BenchStats {
@@ -731,7 +735,8 @@ void main() {}
 export async function fetchGzipJson<T>(url: string): Promise<T> {
   const resp = await fetch(url);
   if (!resp.ok) throw new Error(`HTTP ${resp.status} for ${url}`);
-  if (url.endsWith(".gz")) {
+  const cleanUrl = url.split("?")[0]!;
+  if (cleanUrl.endsWith(".gz")) {
     const ds = new DecompressionStream("gzip");
     const text = await new Response(resp.body!.pipeThrough(ds)).text();
     return JSON.parse(text) as T;
@@ -976,14 +981,24 @@ function decodeBase64Bytes(b64: string): Uint8Array {
   return out;
 }
 
-function buildHeroUrdfCompactBatch(payload: BldPayload, worldX: number, worldZ: number): FloatVertBuf {
-  const buf = new FloatVertBuf(8192);
-  // Center hero model around its footprint (cx, minY=0, cz) and translate to Singapore (worldX, 0, worldZ)
+function buildHeroUrdfCompactBatch(
+  payload: BldPayload,
+  worldX: number,
+  worldZ: number,
+  scaleXZ = 1,
+  scaleY = 1,
+  yawDeg = 0,
+): CompactVertBuf {
+  const buf = new CompactVertBuf(8192, worldX, worldZ);
+  // Center hero model around its footprint (cx, minY=0, cz), scale to real OSM metric size, rotate by yawDeg, and quantize to 20 B/vert!
   const bmin = payload.bounds.min;
   const bmax = payload.bounds.max;
   const ox = 0.5 * (bmin[0] + bmax[0]);
-  const oy = bmin[1];
+  const oy = Math.max(-0.45, bmin[1]);
   const oz = 0.5 * (bmin[2] + bmax[2]);
+  const yawRad = (yawDeg * Math.PI) / 180;
+  const cyaw = Math.cos(yawRad);
+  const syaw = Math.sin(yawRad);
 
   for (const part of payload.parts) {
     const vb = decodeBase64Bytes(part.vb64);
@@ -1001,9 +1016,12 @@ function buildHeroUrdfCompactBatch(payload: BldPayload, worldX: number, worldZ: 
 
     const verts = new Float32Array(part.nv * 3);
     for (let i = 0; i < part.nv; i++) {
-      verts[i * 3] = worldX + (minx + (qv[i * 3]! + 32767) * sx - ox);
-      verts[i * 3 + 1] = Math.max(0.05, miny + (qv[i * 3 + 1]! + 32767) * sy - oy);
-      verts[i * 3 + 2] = worldZ + (minz + (qv[i * 3 + 2]! + 32767) * sz - oz);
+      const lx = (minx + (qv[i * 3]! + 32767) * sx - ox) * scaleXZ;
+      const ly = Math.max(0.06, (miny + (qv[i * 3 + 1]! + 32767) * sy - oy) * scaleY);
+      const lz = (minz + (qv[i * 3 + 2]! + 32767) * sz - oz) * scaleXZ;
+      verts[i * 3] = worldX + lx * cyaw - lz * syaw;
+      verts[i * 3 + 1] = ly;
+      verts[i * 3 + 2] = worldZ + lx * syaw + lz * cyaw;
     }
 
     const semId = part.glass ? SEM_CURTAIN : part.sem.includes("roof") ? SEM_ROOF : SEM_WALL;
@@ -1301,7 +1319,7 @@ export class SingaporeMap3D {
   }
 
   private fetchAndBuildTile(meta: TileMeta): { id: number; workerIdx: number; promise: Promise<BuiltTileBuffers | null> } {
-    const url = `${this.dataRoot}/${meta.f}`;
+    const url = `${this.dataRoot}/${meta.f}?v=8`;
     const highDetail = !this.isMobile;
     const id = ++this.workerSeq;
     if (this.workers.length > 0) {
@@ -1319,7 +1337,8 @@ export class SingaporeMap3D {
         const resp = await fetch(url);
         if (!resp.ok) return null;
         let data: SpatialTile;
-        if (url.endsWith(".sgt.gz")) {
+        const cleanUrl = url.split("?")[0]!;
+        if (cleanUrl.endsWith(".sgt.gz")) {
           const ds = new DecompressionStream("gzip");
           const rawBuf = await new Response(resp.body!.pipeThrough(ds)).arrayBuffer();
           data = decodeSgt4Tile(rawBuf);
@@ -1493,7 +1512,8 @@ export class SingaporeMap3D {
   private buildStaticLabels(ov: IslandOverview): void {
     const out: { x: number; y: number; z: number; text: string; kind: "hero" | "mrt" | "district" | "park" | "landmark" }[] = [];
     for (const p of this.heroPins) {
-      out.push({ x: p.x, y: Math.max(26, p.heightM + 14), z: p.z, text: p.name, kind: "hero" });
+      const realH = p.heightM * (p.mapScaleY ?? 1);
+      out.push({ x: p.x, y: Math.max(28, realH + 14), z: p.z, text: p.name, kind: "hero" });
     }
     const parks: [string, number, number][] = [
       ["Gardens by the Bay", 103.8639, 1.2819],
@@ -1847,8 +1867,9 @@ export class SingaporeMap3D {
     const pinCol: [number, number, number] = [0.95, 0.36, 0.08];
     const poleCol: [number, number, number] = [0.22, 0.22, 0.20];
     for (const pin of this.heroPins) {
-      const yTop = Math.max(44, pin.heightM + 26);
-      pushBox(buf, pin.x, pin.heightM, pin.z, 2.2, yTop - pin.heightM, 2.2, 1, 0, poleCol, poleCol, 5, SEM_MECH, SEM_MECH, 3, 1, 1);
+      const realH = pin.heightM * (pin.mapScaleY ?? 1);
+      const yTop = Math.max(48, realH + 28);
+      pushBox(buf, pin.x, realH + 6, pin.z, 2.0, yTop - (realH + 6), 2.0, 1, 0, poleCol, poleCol, 5, SEM_MECH, SEM_MECH, 3, 1, 1);
       pushBox(buf, pin.x, yTop, pin.z, 10.5, 10.5, 10.5, 0.707, 0.707, pinCol, pinCol, 5, SEM_MECH, SEM_MECH, 3, 1, 1);
     }
     this.pinBatch = this.createFloatBatch(buf.toTrimmedBuffer(), buf.vertCount);
@@ -1957,24 +1978,32 @@ export class SingaporeMap3D {
         });
     }
 
-    // Tier-3: Stream full articulated bsdk_v4 hero URDF landmarks when zoomed within 1,500 m
-    if (focusDist <= 1650) {
-      for (const pin of this.heroPins) {
-        if (!pin.file) continue;
-        const d = Math.hypot(pin.x - focusX, pin.z - focusZ);
-        if (d > 1100) continue;
+    // Tier-3: Stream full articulated bsdk_v4 hero URDF landmarks (1:1 with Section 1 demo, scaled & oriented to OSM!)
+    if (focusDist <= 3400) {
+      const maxHeroFetch = this.isMobile ? 3 : 6;
+      const nearbyPins = this.heroPins
+        .filter((pin) => pin.file && Math.hypot(pin.x - focusX, pin.z - focusZ) <= 2300)
+        .sort((a, b) => Math.hypot(a.x - focusX, a.z - focusZ) - Math.hypot(b.x - focusX, b.z - focusZ));
+      for (const pin of nearbyPins) {
         const hit = this.heroUrdfs.get(pin.id);
         if (hit) {
           hit.lastUsed = this.frameCounter;
           continue;
         }
-        if (this.loadingHeroes.has(pin.id) || this.loadingHeroes.size >= 2) continue;
+        if (this.loadingHeroes.has(pin.id) || this.loadingHeroes.size >= maxHeroFetch) continue;
         this.loadingHeroes.add(pin.id);
-        void loadBldPayload(`${this.dataRoot}/${pin.file}`)
+        void loadBldPayload(`${this.dataRoot}/${pin.file}?v=8`)
           .then((payload) => {
             if (this.disposed) return;
-            const cbuf = buildHeroUrdfCompactBatch(payload, pin.x, pin.z);
-            const batch = this.createFloatBatch(cbuf.toTrimmedBuffer(), cbuf.vertCount);
+            const cbuf = buildHeroUrdfCompactBatch(
+              payload,
+              pin.x,
+              pin.z,
+              pin.mapScaleXZ ?? 1,
+              pin.mapScaleY ?? 1,
+              pin.mapYawDeg ?? 0,
+            );
+            const batch = this.createQuantizedBatch(cbuf.toTrimmedBuffer(), cbuf.vertCount);
             if (!batch) return;
             this.heroUrdfs.set(pin.id, { id: pin.id, x: pin.x, z: pin.z, batch, lastUsed: this.frameCounter });
             this.evictOldHeroes();
@@ -1984,6 +2013,7 @@ export class SingaporeMap3D {
           .catch(() => {})
           .finally(() => {
             this.loadingHeroes.delete(pin.id);
+            if (!this.disposed) this.ensureVisibleTiles();
           });
       }
     }
@@ -2058,7 +2088,7 @@ export class SingaporeMap3D {
   }
 
   private evictOldHeroes(): void {
-    const maxH = this.isMobile ? 2 : 5;
+    const maxH = this.isMobile ? 8 : 16;
     if (this.heroUrdfs.size <= maxH) return;
     const gl = this.gl;
     const sorted = [...this.heroUrdfs.values()].sort((a, b) => a.lastUsed - b.lastUsed);
@@ -2122,10 +2152,11 @@ export class SingaporeMap3D {
 
     const pinThresh = Math.max(32, this.dist * 0.025);
     let bestHero: (HeroPin & { x: number; z: number }) | null = null;
-    let bestHeroDist = pinThresh;
+    let bestHeroDist = Infinity;
     for (const p of this.heroPins) {
       const d = Math.hypot(p.x - gx, p.z - gz);
-      if (d < bestHeroDist) { bestHeroDist = d; bestHero = p; }
+      const radLim = Math.max(pinThresh, p.heroRadiusM ?? 34);
+      if (d < radLim && d < bestHeroDist) { bestHeroDist = d; bestHero = p; }
     }
 
     let bestBox: PickBox | null = null;
@@ -2462,15 +2493,16 @@ export class SingaporeMap3D {
         drawCalls++;
         tris += lt.bldgBatch.count / 3;
       }
-      // Tier-3 Hero URDF landmarks (world-space float32)
-      gl.uniform2f(this.uShMeshOrigin, 0, 0);
-      gl.uniform1f(this.uShMeshScale, 1.0);
+      // Tier-3 Hero URDF landmarks (20B quantized tile-local around hero origin)
+      gl.disable(gl.CULL_FACE);
       for (const hu of this.heroUrdfs.values()) {
+        gl.uniform2f(this.uShMeshOrigin, hu.x, hu.z);
         gl.bindVertexArray(hu.batch.vao);
         gl.drawArrays(gl.TRIANGLES, 0, hu.batch.count);
         drawCalls++;
         tris += hu.batch.count / 3;
       }
+      gl.enable(gl.CULL_FACE);
 
       // GPU-instanced 20B 3D architectural kitbashing + street-zoom road-aligned street objects cast crisp PCF shadows!
       if (this.shReticInstProg) {
@@ -2629,10 +2661,16 @@ export class SingaporeMap3D {
       gl.uniform2f(this.uMesh.uTileOrigin, lt.meta.ox, lt.meta.oz);
       drawBatch(lt.bldgBatch);
     }
+    // Tier-3 Hero URDF landmarks (20B quantized around hero origin, double-sided for thin canopies & petals)
+    gl.disable(gl.CULL_FACE);
+    for (const hu of this.heroUrdfs.values()) {
+      gl.uniform2f(this.uMesh.uTileOrigin, hu.x, hu.z);
+      drawBatch(hu.batch);
+    }
+    gl.enable(gl.CULL_FACE);
     gl.uniform2f(this.uMesh.uTileOrigin, 0, 0);
     gl.uniform1f(this.uMesh.uPosScale, 1.0);
-    for (const hu of this.heroUrdfs.values()) drawBatch(hu.batch);
-    drawBatch(this.pinBatch);
+    if (this.dist > 1400) drawBatch(this.pinBatch);
 
     // GPU-Instanced 20B Architectural Reticulation Kit + Distance-Tiered 16-Category Street Objects (indexed EBO!)
     if (this.reticInstProg && this.dist <= 3600) {

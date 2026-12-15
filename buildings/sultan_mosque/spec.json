@@ -4,24 +4,24 @@
     "name": "Masjid Sultan",
     "district": "Kampong Gelam",
     "address": "3 Muscat Street, Singapore 198833",
-    "lat": 1.3023,
-    "lon": 103.859,
+    "lat": 1.30226,
+    "lon": 103.85902,
     "footprint": [
       [
-        -15.0,
-        -11.0
+        -16.0,
+        -12.0
       ],
       [
-        15.0,
-        -11.0
+        16.0,
+        -12.0
       ],
       [
-        15.0,
-        11.0
+        16.0,
+        12.0
       ],
       [
-        -15.0,
-        11.0
+        -16.0,
+        12.0
       ]
     ],
     "osm_id": "way/155990076",
@@ -63,27 +63,27 @@
       "name": "main",
       "polygon": [
         [
-          -15.0,
-          -11.0
+          -16.0,
+          -12.0
         ],
         [
-          15.0,
-          -11.0
+          16.0,
+          -12.0
         ],
         [
-          15.0,
-          11.0
+          16.0,
+          12.0
         ],
         [
-          -15.0,
-          11.0
+          -16.0,
+          12.0
         ]
       ],
       "z_min": 0.0,
-      "z_max": 13.6,
+      "z_max": 14.0,
       "role": "main",
       "roof_shape": "dome",
-      "roof_height": 11.0,
+      "roof_height": 12.0,
       "surveyed": true
     }
   ],
@@ -91,7 +91,7 @@
     {
       "role": "base",
       "count": 1,
-      "height": 5.2,
+      "height": 5.4,
       "zone": "main",
       "z_start": null,
       "wall_thickness": 0.28
@@ -99,14 +99,14 @@
     {
       "role": "shaft",
       "count": 2,
-      "height": 4.2,
+      "height": 4.3,
       "zone": "main",
       "z_start": null,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Indo-Saracenic Kampong Gelam sanctuary crowned by twin monumental golden onion domes on ringed drums, four corner minarets with balconies and cupolas, pointed arches, crenelated parapets, and operable timber sanctuary doors.",
-  "appearance_notes": "Indo-Saracenic Kampong Gelam sanctuary crowned by twin monumental golden onion domes on ringed drums, four corner minarets with balconies and cupolas, pointed arches, crenelated parapets, and operable timber sanctuary doors.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Denis Santry's cream Indo-Saracenic Kampong Gelam sanctuary featuring a grand projecting triple-arched Muscat Street entrance portico, twin giant golden ogee onion domes ringed by iconic dark glass-bottle base collars and crescent finials, four tall octagonal minarets with twin balconies and golden cupolas, emerald louvered windows, and crenellated merlon parapets.",
+  "appearance_notes": "Denis Santry's cream Indo-Saracenic Kampong Gelam sanctuary featuring a grand projecting triple-arched Muscat Street entrance portico, twin giant golden ogee onion domes ringed by iconic dark glass-bottle base collars and crescent finials, four tall octagonal minarets with twin balconies and golden cupolas, emerald louvered windows, and crenellated merlon parapets.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

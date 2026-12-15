@@ -4,24 +4,24 @@
     "name": "Victoria Theatre & Concert Hall",
     "district": "Civic District",
     "address": "9 Empress Place, Singapore 179556",
-    "lat": 1.2882,
+    "lat": 1.28835,
     "lon": 103.8516,
     "footprint": [
       [
-        -19.0,
-        -9.25
+        -20.0,
+        -9.5
       ],
       [
-        19.0,
-        -9.25
+        20.0,
+        -9.5
       ],
       [
-        19.0,
-        9.25
+        20.0,
+        9.5
       ],
       [
-        -19.0,
-        9.25
+        -20.0,
+        9.5
       ]
     ],
     "osm_id": "way/46595390",
@@ -66,20 +66,20 @@
       "name": "west_hall",
       "polygon": [
         [
-          -19.0,
-          -9.25
+          -20.0,
+          -9.5
         ],
         [
-          -4.0,
-          -9.25
+          -4.5,
+          -9.5
         ],
         [
-          -4.0,
-          9.25
+          -4.5,
+          9.5
         ],
         [
-          -19.0,
-          9.25
+          -20.0,
+          9.5
         ]
       ],
       "z_min": 0.0,
@@ -93,20 +93,20 @@
       "name": "east_hall",
       "polygon": [
         [
-          4.0,
-          -9.25
+          4.5,
+          -9.5
         ],
         [
-          19.0,
-          -9.25
+          20.0,
+          -9.5
         ],
         [
-          19.0,
-          9.25
+          20.0,
+          9.5
         ],
         [
-          4.0,
-          9.25
+          4.5,
+          9.5
         ]
       ],
       "z_min": 0.0,
@@ -120,27 +120,27 @@
       "name": "clock_tower",
       "polygon": [
         [
-          -4.0,
-          -6.5
+          -4.5,
+          -6.7
         ],
         [
-          4.0,
-          -6.5
+          4.5,
+          -6.7
         ],
         [
-          4.0,
-          1.5
+          4.5,
+          2.3
         ],
         [
-          -4.0,
-          1.5
+          -4.5,
+          2.3
         ]
       ],
       "z_min": 0.0,
-      "z_max": 32.0,
+      "z_max": 34.0,
       "role": "tower",
       "roof_shape": "dome",
-      "roof_height": 6.5,
+      "roof_height": 7.0,
       "surveyed": true
     }
   ],
@@ -188,7 +188,7 @@
     {
       "role": "shaft",
       "count": 5,
-      "height": 4.4,
+      "height": 4.8,
       "zone": "clock_tower",
       "z_start": null,
       "wall_thickness": 0.28
@@ -202,8 +202,8 @@
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Twin Palladian white colonial halls bridged by a 54-metre central square clock tower featuring four illuminated clock dials, open arched belfry, copper-patina dome, pedimented porticos, and operable timber doors.",
-  "appearance_notes": "Twin Palladian white colonial halls bridged by a 54-metre central square clock tower featuring four illuminated clock dials, open arched belfry, copper-patina dome, pedimented porticos, and operable timber doors.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Twin Palladian white colonial halls with fluted Corinthian entrance porticos, triangular pediments, rusticated arcades, and slate pitched roofs bridged by the soaring 54-metre Victorian Clock Tower with four golden clock dials, open four-arch belfry, ribbed copper-patina dome, and gilded spire.",
+  "appearance_notes": "Twin Palladian white colonial halls with fluted Corinthian entrance porticos, triangular pediments, rusticated arcades, and slate pitched roofs bridged by the soaring 54-metre Victorian Clock Tower with four golden clock dials, open four-arch belfry, ribbed copper-patina dome, and gilded spire.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

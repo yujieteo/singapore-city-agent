@@ -653,30 +653,59 @@ def _classify_building(tags: Any, area_m2: float, x_m: float, z_m: float) -> tup
     dist_cbd = math.hypot(x_m - _CBD_X, z_m - _CBD_Z)
     in_heritage = any(math.hypot(x_m - cx, z_m - cz) < 900.0 for cx, cz in _SH_CORES)
 
-    if religion == "muslim" or "mosque" in name or "masjid" in name or btype == "mosque":
+    _CIVIC_TOKS = (
+        "school", "university", "college", "polytechnic", "institute", "academy",
+        "hospital", "polyclinic", "medical", "library", "community", "tampines hub",
+        "sports hub", "stadium", "swimming", "aquatic", "arena", "courthouse",
+        "ministry", "town council", "hometeamns", "safra", "civil defence",
+    )
+    _HERITAGE_TOKS = (
+        "museum", "gallery", "theatre", "theater", "concert", "esplanade",
+        "raffles hotel", "fullerton", "victoria ", "arts house", "chijmes",
+        "cathedral", "church", "chapel", "istana", "parliament", "supreme court",
+        "city hall", "peranakan", "armenia",
+    )
+    _MALL_TOKS = (
+        "mall", "plaza", "square", "point", "centre", "center", "complex",
+        "market", "hawker", "food centre", "pavilion", "arcade", "galleria",
+        "vivocity", "ion orchard", "jewel", "suntec", "westgate", "northpoint",
+        "waterway", "century", "tampines 1", "mice", "expo", "convention",
+    )
+
+    if religion == "muslim" or "mosque" in name or "masjid" in name or "surau" in name or btype == "mosque":
         typ = 4
-    elif religion in ("hindu", "buddhist", "taoist") or "temple" in name or btype == "temple":
+    elif religion in ("hindu", "buddhist", "taoist") or "temple" in name or "kuil" in name or "vihara" in name or btype == "temple":
         typ = 5
-    elif btype in ("train_station", "transportation") or "mrt" in name or "terminal" in name or "interchange" in name:
+    elif btype in ("train_station", "transportation") or "mrt" in name or "lrt" in name or "terminal" in name or "interchange" in name:
         typ = 10
     elif btype in ("industrial", "warehouse", "factory", "manufacture", "hangar"):
         typ = 6
-    elif btype in ("school", "university", "college", "hospital", "civic", "public", "government", "kindergarten") or amenity in ("school", "university", "hospital", "community_centre"):
+    elif btype in ("church", "cathedral", "museum", "theatre") or any(tok in name for tok in _HERITAGE_TOKS):
+        typ = 3
+    elif (
+        btype in ("school", "university", "college", "hospital", "civic", "public", "government", "kindergarten", "stadium", "sports_hall")
+        or amenity in ("school", "university", "college", "hospital", "community_centre", "library", "arts_centre", "theatre")
+        or any(tok in name for tok in _CIVIC_TOKS)
+    ):
         typ = 8
     elif btype in ("house", "detached", "semidetached_house", "bungalow", "villa") or (btype == "terrace" and not in_heritage):
         typ = 7
-    elif btype == "shophouse" or (in_heritage and area_m2 < 260 and (levels <= 4 or levels == 0) and btype in ("yes", "commercial", "retail", "terrace", "residential")):
+    elif btype == "shophouse" or (
+        in_heritage
+        and area_m2 < 420
+        and (levels <= 4 or levels == 0)
+        and (h_tag is None or h_tag <= 16.5)
+        and btype in ("yes", "commercial", "retail", "terrace", "residential", "apartments")
+    ):
         typ = 1
-    elif btype in ("office", "hotel") or (btype == "commercial" and (levels >= 10 or (h_tag and h_tag >= 35))) or (dist_cbd < 1400 and (levels >= 12 or (h_tag and h_tag >= 42))):
+    elif btype in ("office", "hotel") or (btype == "commercial" and (levels >= 10 or (h_tag and h_tag >= 35))) or (dist_cbd < 1600 and (levels >= 12 or (h_tag and h_tag >= 42))):
         typ = 2
-    elif btype in ("retail", "commercial", "supermarket", "kiosk") or shop != "" or "mall" in name or "plaza" in name or "centre" in name:
+    elif btype in ("retail", "commercial", "supermarket", "kiosk") or shop != "" or any(tok in name for tok in _MALL_TOKS):
         typ = 9
     elif btype in ("apartments", "residential", "dormitory") or (
         btype == "yes" and (levels >= 5 or (_HDB_BLK_RE.match(addr_hn) and area_m2 >= 320))
     ):
         typ = 0 if (levels >= 4 or area_m2 >= 340 or "blk" in name or "block" in name or _HDB_BLK_RE.match(addr_hn)) else 7
-    elif btype in ("church", "cathedral", "museum", "theatre") or "museum" in name or "gallery" in name or "raffles" in name or "fullerton" in name:
-        typ = 3
     else:
         typ = 7 if area_m2 < 220 else (0 if (350 <= area_m2 <= 2200 and dist_cbd > 1200) else 11)
 
@@ -1687,10 +1716,28 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
 
     from sgcity.catalog_buildings import BUILDING_META
 
-    hero_centers: list[tuple[float, float, float]] = []
+    # Exact oriented bounding boxes (hx, hz, min_lx, max_lx, min_lz, max_lz, cos_y, sin_y) for all 16 Hero URDFs
+    # Suppresses ONLY the real-world landmark shells underneath each Hero URDF without touching neighboring buildings!
+    hero_obbs: list[tuple[float, float, float, float, float, float, float, float]] = []
     for _hid, hmeta in BUILDING_META.items():
         hx, hz = lonlat_to_xz(float(hmeta["lon"]), float(hmeta["lat"]))
-        hero_centers.append((hx, hz, 34.0))
+        sc = float(hmeta.get("map_scale_xz", 1.0))
+        hw = 0.5 * float(hmeta["w"]) * sc + 6.0
+        hd = 0.5 * float(hmeta["d"]) * sc + 6.0
+        min_lx, max_lx = -hw, hw
+        if _hid == "marina_bay_sands":
+            # MBS SkyPark cantilevers farther toward -X while keeping the MICE Building completely clear along -Z
+            min_lx = -175.0
+            max_lx = 165.0
+            hd = 44.0
+        elif _hid == "our_tampines_hub":
+            min_lx, max_lx = -112.0, 112.0
+            hd = 122.0
+        elif _hid == "pinnacle_duxton":
+            min_lx, max_lx = -95.0, 95.0
+            hd = 38.0
+        yaw_rad = math.radians(float(hmeta.get("map_yaw_deg", 0.0)))
+        hero_obbs.append((hx, hz, min_lx, max_lx, -hd, hd, math.cos(yaw_rad), math.sin(yaw_rad)))
 
     # Inject 18 real Gardens by the Bay Supertrees (species=3)
     for st_lon, st_lat, st_h, st_rad in SUPERTREES_LLH:
@@ -1806,6 +1853,38 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                 rec["typ"] = 8
                 rec["skills"] = SKILL_TROPICAL_SUNSHADE | SKILL_CURTAIN_WALL | SKILL_ROOFTOP_TANK_PV
 
+        # Post-join architectural typology refinement from inherited parent / POI / site names
+        if rec["name"] and rec["typ"] in (0, 7, 11):
+            lname = rec["name"].lower()
+            new_typ: int | None = None
+            if any(t in lname for t in ("mosque", "masjid", "surau")):
+                new_typ = 4
+            elif any(t in lname for t in ("temple", "kuil", "vihara")):
+                new_typ = 5
+            elif any(t in lname for t in ("museum", "gallery", "theatre", "theater", "concert", "esplanade", "raffles hotel", "fullerton", "victoria ", "arts house", "cathedral", "church", "supreme court", "city hall", "chijmes")):
+                new_typ = 3
+            elif any(t in lname for t in ("tampines hub", "sports hub", "stadium", "swimming", "aquatic", "arena", "library", "community club", "community centre", "hometeamns", "safra", "school", "polytechnic", "university", "college", "institute", "hospital", "polyclinic")):
+                new_typ = 8
+            elif any(t in lname for t in ("mrt", "lrt", "bus interchange", "terminal")):
+                new_typ = 10
+            elif any(t in lname for t in ("mall", "plaza", "square", "point", "centre", "center", "complex", "market", "hawker", "food court", "mice", "expo", "convention", "vivocity", "suntec", "jewel")):
+                new_typ = 2 if rec["h"] >= 42.0 else 9
+            elif "hotel" in lname or ("tower" in lname and rec["h"] >= 38.0):
+                new_typ = 2
+            if new_typ is not None:
+                rec["typ"] = new_typ
+                if new_typ == 3:
+                    rec["skills"] = SKILL_FIVE_FOOT_WAY | SKILL_LOUVERED_SHUTTERS | SKILL_BRACKETED_CORNICE | SKILL_TERRACOTTA_ROOF
+                    rec["roof_id"] = ROOF_IDS["hipped"]
+                elif new_typ == 4:
+                    rec["roof_id"] = ROOF_IDS["dome"]
+                elif new_typ == 5:
+                    rec["roof_id"] = ROOF_IDS["pyramidal"]
+                elif new_typ in (8, 9):
+                    rec["skills"] = SKILL_TROPICAL_SUNSHADE | SKILL_CURTAIN_WALL | SKILL_ROOFTOP_TANK_PV
+                elif new_typ == 2:
+                    rec["skills"] = SKILL_CURTAIN_WALL | SKILL_ROOFTOP_TANK_PV
+
         if rec["name"] or rec["addr"]:
             labelled_total += 1
         if rec["name"] and rec["h"] >= 95.0 and len(rec["name"]) >= 3:
@@ -1823,8 +1902,12 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         h_dm = max(25, int(round(rec["h"] * 10.0)) + eps_dm)
         m_dm = int(round(rec["min_h"] * 10.0))
         skills = rec["skills"]
-        for hx, hz, hrad in hero_centers:
-            if math.hypot(cx - hx, cz - hz) < hrad:
+        for hx, hz, min_lx, max_lx, min_lz, max_lz, cyaw, syaw in hero_obbs:
+            dx_h = cx - hx
+            dz_h = cz - hz
+            lx = dx_h * cyaw + dz_h * syaw
+            lz = -dx_h * syaw + dz_h * cyaw
+            if min_lx <= lx <= max_lx and min_lz <= lz <= max_lz:
                 skills |= SKILL_HERO_URDF
                 break
 

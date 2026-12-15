@@ -68,11 +68,11 @@
       "polygon": [
         [
           -9.0,
-          -9.0
+          -8.0
         ],
         [
           9.0,
-          -9.0
+          -8.0
         ],
         [
           9.0,
@@ -94,24 +94,24 @@
       "name": "gopuram_base",
       "polygon": [
         [
-          -4.3,
-          -14.3
+          -4.5,
+          -14.4
         ],
         [
-          4.3,
-          -14.3
+          4.5,
+          -14.4
         ],
         [
-          4.3,
-          -8.7
+          4.5,
+          -8.6
         ],
         [
-          -4.3,
-          -8.7
+          -4.5,
+          -8.6
         ]
       ],
       "z_min": 0.0,
-      "z_max": 10.0,
+      "z_max": 9.6,
       "role": "tower",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -138,14 +138,14 @@
     {
       "role": "base",
       "count": 2,
-      "height": 5.0,
+      "height": 4.8,
       "zone": "gopuram_base",
       "z_start": null,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Singapore's oldest Hindu temple featuring its six-tiered polychrome Dravidian gopuram tower topped by a barrel-vaulted roof and five golden kalasam finials, colonnaded compound wall, mandapa hall, and carved timber gates.",
-  "appearance_notes": "Singapore's oldest Hindu temple featuring its six-tiered polychrome Dravidian gopuram tower topped by a barrel-vaulted roof and five golden kalasam finials, colonnaded compound wall, mandapa hall, and carved timber gates.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Singapore's oldest Hindu temple featuring terracotta-and-white vertically striped Dravidian compound walls topped with seated sacred Nandi figures, a soaring six-tiered polychrome rajagopuram entrance pyramid encrusted with deity niches, kudu arches, barrel-vaulted sala crown and five golden kalasam finials, colonnaded mandapa hall, gilded vimana dome, and operable carved teak gates.",
+  "appearance_notes": "Singapore's oldest Hindu temple featuring terracotta-and-white vertically striped Dravidian compound walls topped with seated sacred Nandi figures, a soaring six-tiered polychrome rajagopuram entrance pyramid encrusted with deity niches, kudu arches, barrel-vaulted sala crown and five golden kalasam finials, colonnaded mandapa hall, gilded vimana dome, and operable carved teak gates.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

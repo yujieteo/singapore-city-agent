@@ -4,28 +4,28 @@
     "name": "Our Tampines Hub",
     "district": "Tampines",
     "address": "1 Tampines Walk, Singapore 528523",
-    "lat": 1.3531,
-    "lon": 103.9403,
+    "lat": 1.35315,
+    "lon": 103.94028,
     "footprint": [
       [
-        -22.0,
-        -16.0
+        -34.0,
+        -37.0
       ],
       [
-        22.0,
-        -16.0
+        34.0,
+        -37.0
       ],
       [
-        22.0,
-        16.0
+        34.0,
+        37.0
       ],
       [
-        -22.0,
-        16.0
+        -34.0,
+        37.0
       ]
     ],
     "osm_id": "way/231670457",
-    "building_type": "HDB Heartland",
+    "building_type": "Integrated Civic Hub",
     "front_edge": 0,
     "rotation_deg": 0.0,
     "tags": {
@@ -46,55 +46,109 @@
   },
   "zones": [
     {
-      "name": "podium",
+      "name": "north_festive",
       "polygon": [
         [
-          -22.0,
-          -16.0
+          -34.0,
+          -37.0
         ],
         [
-          22.0,
-          -16.0
+          34.0,
+          -37.0
         ],
         [
-          22.0,
-          16.0
+          34.0,
+          -22.0
         ],
         [
-          -22.0,
-          16.0
+          -34.0,
+          -22.0
         ]
       ],
       "z_min": 0.0,
-      "z_max": 13.6,
+      "z_max": 18.0,
       "role": "podium",
       "roof_shape": "flat",
       "roof_height": 0.0,
       "surveyed": true
     },
     {
-      "name": "upper_terrace",
+      "name": "south_library",
       "polygon": [
         [
-          -18.0,
-          -10.0
+          -34.0,
+          22.0
         ],
         [
-          18.0,
-          -10.0
+          34.0,
+          22.0
         ],
         [
-          18.0,
-          14.0
+          34.0,
+          37.0
         ],
         [
-          -18.0,
-          14.0
+          -34.0,
+          37.0
         ]
       ],
-      "z_min": 13.6,
-      "z_max": 21.6,
-      "role": "setback",
+      "z_min": 0.0,
+      "z_max": 22.0,
+      "role": "podium",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "west_aquatic",
+      "polygon": [
+        [
+          -34.0,
+          -22.0
+        ],
+        [
+          -18.0,
+          -22.0
+        ],
+        [
+          -18.0,
+          22.0
+        ],
+        [
+          -34.0,
+          22.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 22.0,
+      "role": "wing",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "east_sports",
+      "polygon": [
+        [
+          18.0,
+          -22.0
+        ],
+        [
+          34.0,
+          -22.0
+        ],
+        [
+          34.0,
+          22.0
+        ],
+        [
+          18.0,
+          22.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 18.0,
+      "role": "wing",
       "roof_shape": "flat",
       "roof_height": 0.0,
       "surveyed": true
@@ -105,29 +159,69 @@
       "role": "base",
       "count": 1,
       "height": 5.2,
-      "zone": "podium",
+      "zone": "north_festive",
       "z_start": null,
       "wall_thickness": 0.28
     },
     {
       "role": "podium",
-      "count": 2,
-      "height": 4.2,
-      "zone": "podium",
+      "count": 3,
+      "height": 4.267,
+      "zone": "north_festive",
       "z_start": null,
       "wall_thickness": 0.28
     },
     {
-      "role": "crown",
-      "count": 2,
-      "height": 4.0,
-      "zone": "upper_terrace",
-      "z_start": 13.6,
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "south_library",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "podium",
+      "count": 4,
+      "height": 4.2,
+      "zone": "south_library",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "west_aquatic",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "podium",
+      "count": 4,
+      "height": 4.2,
+      "zone": "west_aquatic",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "east_sports",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "podium",
+      "count": 3,
+      "height": 4.267,
+      "zone": "east_sports",
+      "z_start": null,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Singapore's flagship integrated community hub featuring terraced landscaped sky-podiums, a grand shaded Festive Plaza entrance, vertical timber-and-aluminium tropical louvre screens, glazed library wing, and rooftop stadium canopy.",
-  "appearance_notes": "Singapore's flagship integrated community hub featuring terraced landscaped sky-podiums, a grand shaded Festive Plaza entrance, vertical timber-and-aluminium tropical louvre screens, glazed library wing, and rooftop stadium canopy.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "DP Architects' flagship integrated community superblock wrapping a 5,000-seat sunken open-air FIFA football stadium bowl (Town Square) with tiered East & West grandstands, cantilevered stadium roof canopies and LED jumbotron inside four interlocking multi-level wings (Festive Plaza with ETFE canopy, Tampines Regional Library, timber-louvred sports wings, cascading green sky-terraces), topped by the Level 6 sheltered Olympic Rooftop Swimming Complex and continuous terracotta-red elevated jogging track.",
+  "appearance_notes": "DP Architects' flagship integrated community superblock wrapping a 5,000-seat sunken open-air FIFA football stadium bowl (Town Square) with tiered East & West grandstands, cantilevered stadium roof canopies and LED jumbotron inside four interlocking multi-level wings (Festive Plaza with ETFE canopy, Tampines Regional Library, timber-louvred sports wings, cascading green sky-terraces), topped by the Level 6 sheltered Olympic Rooftop Swimming Complex and continuous terracotta-red elevated jogging track.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

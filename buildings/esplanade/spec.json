@@ -4,24 +4,24 @@
     "name": "Esplanade \u2013 Theatres on the Bay",
     "district": "Marina Bay",
     "address": "1 Esplanade Drive, Singapore 038981",
-    "lat": 1.2898,
-    "lon": 103.8558,
+    "lat": 1.28965,
+    "lon": 103.85555,
     "footprint": [
       [
-        -22.0,
-        -12.0
+        -26.0,
+        -15.0
       ],
       [
-        22.0,
-        -12.0
+        26.0,
+        -15.0
       ],
       [
-        22.0,
-        12.0
+        26.0,
+        15.0
       ],
       [
-        -22.0,
-        12.0
+        -26.0,
+        15.0
       ]
     ],
     "osm_id": "way/97582570",
@@ -57,27 +57,27 @@
       "name": "main",
       "polygon": [
         [
-          -22.0,
-          -12.0
+          -26.0,
+          -15.0
         ],
         [
-          22.0,
-          -12.0
+          26.0,
+          -15.0
         ],
         [
-          22.0,
-          12.0
+          26.0,
+          15.0
         ],
         [
-          -22.0,
-          12.0
+          -26.0,
+          15.0
         ]
       ],
       "z_min": 0.0,
-      "z_max": 9.6,
+      "z_max": 9.2,
       "role": "podium",
       "roof_shape": "dome",
-      "roof_height": 11.5,
+      "roof_height": 14.0,
       "surveyed": true
     }
   ],
@@ -85,7 +85,7 @@
     {
       "role": "base",
       "count": 1,
-      "height": 5.0,
+      "height": 4.8,
       "zone": "main",
       "z_start": null,
       "wall_thickness": 0.28
@@ -93,14 +93,14 @@
     {
       "role": "shaft",
       "count": 1,
-      "height": 4.6,
+      "height": 4.4,
       "zone": "main",
       "z_start": null,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Twin iconic rounded geodesic theatre domes clad in faceted triangular aluminium sun-shading spikes over tinted blue glass shells and a waterfront foyer podium.",
-  "appearance_notes": "Twin iconic rounded geodesic theatre domes clad in faceted triangular aluminium sun-shading spikes over tinted blue glass shells and a waterfront foyer podium.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "DP Architects & Michael Wilford's twin asymmetrical elongated geodesic 'Durian' theatre shells angled toward Marina Bay, densely clad in overlapping triangular aluminium sunshade spikes over blue MERO glass space-frames, rising from a glazed waterfront foyer podium and scalloped Outdoor Theatre canopy.",
+  "appearance_notes": "DP Architects & Michael Wilford's twin asymmetrical elongated geodesic 'Durian' theatre shells angled toward Marina Bay, densely clad in overlapping triangular aluminium sunshade spikes over blue MERO glass space-frames, rising from a glazed waterfront foyer podium and scalloped Outdoor Theatre canopy.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

@@ -145,6 +145,16 @@ SG_MATERIALS: dict[str, Material] = {
     "sign_green": Material("sign_green", (0.14, 0.54, 0.30), roughness=0.45, texture="metal_light"),
     "sign_yellow": Material("sign_yellow", (0.92, 0.74, 0.16), roughness=0.45, texture="metal_light"),
     "sign_blue": Material("sign_blue", (0.16, 0.42, 0.74), roughness=0.45, texture="metal_light"),
+    "stadium_turf": Material("stadium_turf", (0.20, 0.56, 0.24), roughness=0.88, texture="stucco"),
+    "stadium_turf_alt": Material("stadium_turf_alt", (0.26, 0.62, 0.28), roughness=0.88, texture="stucco"),
+    "track_red": Material("track_red", (0.76, 0.31, 0.22), roughness=0.80, texture="concrete"),
+    "pool_azure": Material("pool_azure", (0.14, 0.66, 0.84), opacity=0.86, roughness=0.12, metalness=0.18, texture="glass_tinted"),
+    "etfe_canopy": Material("etfe_canopy", (0.90, 0.93, 0.95), opacity=0.68, roughness=0.18, metalness=0.15, texture="glass"),
+    "ppc_red": Material("ppc_red", (0.76, 0.24, 0.20), roughness=0.76, texture="concrete"),
+    "gold_filigree": Material("gold_filigree", (0.82, 0.68, 0.36), roughness=0.34, metalness=0.74, texture="metal_gold"),
+    "white_line": Material("white_line", (0.97, 0.97, 0.95), roughness=0.72, texture="plaster_white"),
+    "terracotta_stripe": Material("terracotta_stripe", (0.78, 0.26, 0.18), roughness=0.76, texture="plaster_pastel"),
+    "water_lily_green": Material("water_lily_green", (0.18, 0.46, 0.28), roughness=0.62, texture="stucco"),
 }
 
 

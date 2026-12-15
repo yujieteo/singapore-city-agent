@@ -94,8 +94,8 @@
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Classic 12-storey Tampines HDB slab block with an open ground-floor void deck, pilotis columns, operable sliding lift doors, stacked common access corridors with terracotta and blue bands, tropical sunshades, rear AC ledges, and rooftop water tanks with SolarNova PV panels.",
-  "appearance_notes": "Classic 12-storey Tampines HDB slab block with an open ground-floor void deck, pilotis columns, operable sliding lift doors, stacked common access corridors with terracotta and blue bands, tropical sunshades, rear AC ledges, and rooftop water tanks with SolarNova PV panels.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Classic 12-storey Tampines HDB slab block with an open ground-floor void deck, pilotis columns, stainless letterbox bank, operable sliding lift doors, stacked common access corridors with terracotta and blue estate colour bands, tropical sunshades, rear AC ledges, gable block-number mural, and rooftop water tanks with tilted SolarNova PV panels.",
+  "appearance_notes": "Classic 12-storey Tampines HDB slab block with an open ground-floor void deck, pilotis columns, stainless letterbox bank, operable sliding lift doors, stacked common access corridors with terracotta and blue estate colour bands, tropical sunshades, rear AC ledges, gable block-number mural, and rooftop water tanks with tilted SolarNova PV panels.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

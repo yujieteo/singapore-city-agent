@@ -1,27 +1,27 @@
 {
   "site": {
     "building_id": "national_gallery",
-    "name": "National Gallery Singapore (Former Supreme Court)",
+    "name": "National Gallery Singapore (Supreme Court & City Hall)",
     "district": "Civic District",
     "address": "1 St Andrew's Road, Singapore 178957",
-    "lat": 1.2902,
-    "lon": 103.8515,
+    "lat": 1.29015,
+    "lon": 103.85155,
     "footprint": [
       [
-        -21.0,
-        -13.0
+        -33.0,
+        -14.0
       ],
       [
-        21.0,
-        -13.0
+        33.0,
+        -14.0
       ],
       [
-        21.0,
-        13.0
+        33.0,
+        14.0
       ],
       [
-        -21.0,
-        13.0
+        -33.0,
+        14.0
       ]
     ],
     "osm_id": "way/46595597",
@@ -48,22 +48,22 @@
   },
   "zones": [
     {
-      "name": "main",
+      "name": "supreme_court",
       "polygon": [
         [
-          -21.0,
+          -33.0,
           -13.0
         ],
         [
-          21.0,
+          -3.0,
           -13.0
         ],
         [
-          21.0,
+          -3.0,
           13.0
         ],
         [
-          -21.0,
+          -33.0,
           13.0
         ]
       ],
@@ -73,6 +73,33 @@
       "roof_shape": "dome",
       "roof_height": 10.5,
       "surveyed": true
+    },
+    {
+      "name": "city_hall",
+      "polygon": [
+        [
+          1.0,
+          -13.0
+        ],
+        [
+          33.0,
+          -13.0
+        ],
+        [
+          33.0,
+          13.0
+        ],
+        [
+          1.0,
+          13.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 19.6,
+      "role": "wing",
+      "roof_shape": "flat",
+      "roof_height": 2.0,
+      "surveyed": true
     }
   ],
   "bands": [
@@ -80,7 +107,7 @@
       "role": "base",
       "count": 1,
       "height": 5.6,
-      "zone": "main",
+      "zone": "supreme_court",
       "z_start": null,
       "wall_thickness": 0.28
     },
@@ -88,7 +115,7 @@
       "role": "shaft",
       "count": 2,
       "height": 4.8,
-      "zone": "main",
+      "zone": "supreme_court",
       "z_start": null,
       "wall_thickness": 0.28
     },
@@ -96,13 +123,37 @@
       "role": "crown",
       "count": 1,
       "height": 4.4,
-      "zone": "main",
+      "zone": "supreme_court",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.6,
+      "zone": "city_hall",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 2,
+      "height": 4.8,
+      "zone": "city_hall",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 4.4,
+      "zone": "city_hall",
       "z_start": null,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Monumental Neoclassical civic landmark with 8-column Corinthian portico, sculpted pediment tympanum, rusticated granite base, colonnaded wings, and ribbed copper-patina rotunda dome crowned by a cupola lantern.",
-  "appearance_notes": "Monumental Neoclassical civic landmark with 8-column Corinthian portico, sculpted pediment tympanum, rusticated granite base, colonnaded wings, and ribbed copper-patina rotunda dome crowned by a cupola lantern.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Former Supreme Court (8-column Corinthian portico, sculpted tympanum pediment & ribbed green copper rotunda dome) and Former City Hall (monumental 18-column colonnade & ceremonial granite steps) united by studioMilou's draped golden filigree aluminium-and-glass rooftop canopy, tree-columns, skybridge, and rooftop reflection pool.",
+  "appearance_notes": "Former Supreme Court (8-column Corinthian portico, sculpted tympanum pediment & ribbed green copper rotunda dome) and Former City Hall (monumental 18-column colonnade & ceremonial granite steps) united by studioMilou's draped golden filigree aluminium-and-glass rooftop canopy, tree-columns, skybridge, and rooftop reflection pool.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

@@ -4,23 +4,23 @@
     "name": "Marina Bay Sands",
     "district": "Marina Bay",
     "address": "10 Bayfront Avenue, Singapore 018956",
-    "lat": 1.2834,
-    "lon": 103.8607,
+    "lat": 1.28384,
+    "lon": 103.86075,
     "footprint": [
       [
-        -31.0,
+        -33.0,
         -11.0
       ],
       [
-        31.0,
+        33.0,
         -11.0
       ],
       [
-        31.0,
+        33.0,
         11.0
       ],
       [
-        -31.0,
+        -33.0,
         11.0
       ]
     ],
@@ -50,24 +50,24 @@
       "name": "podium",
       "polygon": [
         [
-          -31.0,
+          -33.0,
           -11.0
         ],
         [
-          31.0,
+          33.0,
           -11.0
         ],
         [
-          31.0,
+          33.0,
           11.0
         ],
         [
-          -31.0,
+          -33.0,
           11.0
         ]
       ],
       "z_min": 0.0,
-      "z_max": 8.0,
+      "z_max": 7.6,
       "role": "podium",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -77,24 +77,24 @@
       "name": "tower_1",
       "polygon": [
         [
-          -26.5,
-          -7.5
+          -28.0,
+          -2.75
         ],
         [
-          -15.5,
-          -7.5
+          -17.0,
+          -2.75
         ],
         [
-          -15.5,
-          7.5
+          -17.0,
+          7.75
         ],
         [
-          -26.5,
-          7.5
+          -28.0,
+          7.75
         ]
       ],
-      "z_min": 8.0,
-      "z_max": 52.0,
+      "z_min": 7.6,
+      "z_max": 62.6,
       "role": "tower",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -105,23 +105,23 @@
       "polygon": [
         [
           -5.5,
-          -7.5
+          -2.75
         ],
         [
           5.5,
-          -7.5
+          -2.75
         ],
         [
           5.5,
-          7.5
+          7.75
         ],
         [
           -5.5,
-          7.5
+          7.75
         ]
       ],
-      "z_min": 8.0,
-      "z_max": 52.0,
+      "z_min": 7.6,
+      "z_max": 62.6,
       "role": "tower",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -131,24 +131,24 @@
       "name": "tower_3",
       "polygon": [
         [
-          15.5,
-          -7.5
+          17.0,
+          -2.75
         ],
         [
-          26.5,
-          -7.5
+          28.0,
+          -2.75
         ],
         [
-          26.5,
-          7.5
+          28.0,
+          7.75
         ],
         [
-          15.5,
-          7.5
+          17.0,
+          7.75
         ]
       ],
-      "z_min": 8.0,
-      "z_max": 52.0,
+      "z_min": 7.6,
+      "z_max": 62.6,
       "role": "tower",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -159,7 +159,7 @@
     {
       "role": "podium",
       "count": 2,
-      "height": 4.0,
+      "height": 3.8,
       "zone": "podium",
       "z_start": null,
       "wall_thickness": 0.28
@@ -167,30 +167,30 @@
     {
       "role": "shaft",
       "count": 11,
-      "height": 4.0,
+      "height": 5.0,
       "zone": "tower_1",
-      "z_start": 8.0,
+      "z_start": 7.6,
       "wall_thickness": 0.28
     },
     {
       "role": "shaft",
       "count": 11,
-      "height": 4.0,
+      "height": 5.0,
       "zone": "tower_2",
-      "z_start": 8.0,
+      "z_start": 7.6,
       "wall_thickness": 0.28
     },
     {
       "role": "shaft",
       "count": 11,
-      "height": 4.0,
+      "height": 5.0,
       "zone": "tower_3",
-      "z_start": 8.0,
+      "z_start": 7.6,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Three sweeping sloped twin-leg hotel towers clad in glazed curtain walls and vertical solar fins, unified at the crown by the cantilevered boat-shaped Sands SkyPark deck with infinity pool and observation bow.",
-  "appearance_notes": "Three sweeping sloped twin-leg hotel towers clad in glazed curtain walls and vertical solar fins, unified at the crown by the cantilevered boat-shaped Sands SkyPark deck with infinity pool and observation bow.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "Moshe Safdie's three soaring asymmetric twin-leg hotel towers (each pairing a straight vertical East leg with a dramatically curved sloping West leg leaning inward above an open hollow atrium void) clad in horizontal balcony fins and blue curtain glazing, crowned by the 340 m-proportion boat-shaped Sands SkyPark with 66.5 m cantilevered observation prow, 150 m infinity pool, palm grove, and C\u00c9 LA VI sky-pavilion.",
+  "appearance_notes": "Moshe Safdie's three soaring asymmetric twin-leg hotel towers (each pairing a straight vertical East leg with a dramatically curved sloping West leg leaning inward above an open hollow atrium void) clad in horizontal balcony fins and blue curtain glazing, crowned by the 340 m-proportion boat-shaped Sands SkyPark with 66.5 m cantilevered observation prow, 150 m infinity pool, palm grove, and C\u00c9 LA VI sky-pavilion.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

@@ -14,11 +14,13 @@ from sgcity.library import (
 HERE = Path(__file__).parent
 
 
-def add_block_number_plaque(b: Building) -> None:
-    """Iconic oversized HDB block number gable mural on the left/right end-wall."""
+def add_hdb_heartland_refinements(b: Building) -> None:
+    """Oversized HDB gable block-number mural, brushed-steel void deck letterbox bank & stairwell vent louvres."""
     st = b.storeys[-2]
-    sl = wall_slot(st, "right", 0.5, st.floor_z + 0.5, 4.2, 2.4, "sign")
-    b.attach("hdb_block_plaque", place_into(sl, gm.translate(gm.box(4.2, 0.12, 2.4), (0, 0.08, 1.2))), SG_MATERIALS["hdb_blue_band"], level=5, semantic_class="sign", storey_index=st.index)
+    sl = wall_slot(st, "right", 0.5, st.floor_z + 0.5, 4.4, 2.5, "sign")
+    b.attach("hdb_block_plaque", place_into(sl, gm.translate(gm.box(4.4, 0.12, 2.5), (0, 0.08, 1.25))), SG_MATERIALS["hdb_blue_band"], level=5, semantic_class="sign", storey_index=st.index)
+    # Void deck stainless-steel HDB letterbox bank & noticeboard
+    b.attach("hdb_letterbox_bank", gm.translate(gm.box(3.4, 0.65, 2.0), (-5.2, -2.6, 1.0)), SG_MATERIALS["aluminum_silver"], level=5, semantic_class="storefront", storey_index=0)
     # Recessed stairwell ventilation slits on end wall
     for s in b.storeys[1:]:
         esl = wall_slot(s, "left", 0.5, s.floor_z + 0.4, 2.2, s.height - 0.8, "vent")
@@ -42,7 +44,7 @@ def build_building() -> Building:
     add_tropical_sunshade(b, storeys=b.storeys[1:], side="back", bays=6, projection=0.68, material=SG_MATERIALS["hdb_blue_band"])
     add_ac_ledge(b, storeys=b.storeys[1:], side="back", u_positions=(0.18, 0.50, 0.82), width=1.8)
     add_rooftop_water_tank(b, tank_count=2, tank_radius=1.5, tank_height=2.8, with_solar=True)
-    add_block_number_plaque(b)
+    add_hdb_heartland_refinements(b)
     b.add_elevator(xy=(0.0, 0.0), width=2.2, depth=2.2)
     return b
 

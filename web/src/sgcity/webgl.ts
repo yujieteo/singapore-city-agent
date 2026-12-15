@@ -241,7 +241,7 @@ export function loadBldPayload(url: string): Promise<BldPayload> {
   const prom = (async () => {
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
-    if (url.endsWith(".gz")) {
+    if (url.split("?")[0]!.endsWith(".gz")) {
       const ds = new DecompressionStream("gzip");
       const stream = resp.body!.pipeThrough(ds);
       const text = await new Response(stream).text();

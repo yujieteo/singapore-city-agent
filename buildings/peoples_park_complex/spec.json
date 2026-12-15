@@ -4,24 +4,24 @@
     "name": "People's Park Complex",
     "district": "Chinatown",
     "address": "1 Park Road, Singapore 059108",
-    "lat": 1.2842,
-    "lon": 103.8424,
+    "lat": 1.28412,
+    "lon": 103.84232,
     "footprint": [
       [
-        -19.0,
-        -12.0
+        -21.0,
+        -13.0
       ],
       [
-        19.0,
-        -12.0
+        21.0,
+        -13.0
       ],
       [
-        19.0,
-        12.0
+        21.0,
+        13.0
       ],
       [
-        -19.0,
-        12.0
+        -21.0,
+        13.0
       ]
     ],
     "osm_id": "way/44414589",
@@ -48,20 +48,20 @@
       "name": "podium",
       "polygon": [
         [
-          -19.0,
-          -12.0
+          -21.0,
+          -13.0
         ],
         [
-          19.0,
-          -12.0
+          21.0,
+          -13.0
         ],
         [
-          19.0,
-          12.0
+          21.0,
+          13.0
         ],
         [
-          -19.0,
-          12.0
+          -21.0,
+          13.0
         ]
       ],
       "z_min": 0.0,
@@ -72,27 +72,54 @@
       "surveyed": true
     },
     {
-      "name": "slab_tower",
+      "name": "slab_lower",
       "polygon": [
         [
-          -16.0,
-          -1.25
+          -18.0,
+          -0.8
         ],
         [
-          16.0,
-          -1.25
+          18.0,
+          -0.8
         ],
         [
-          16.0,
-          9.25
+          18.0,
+          9.8
         ],
         [
-          -16.0,
-          9.25
+          -18.0,
+          9.8
         ]
       ],
       "z_min": 14.4,
-      "z_max": 46.4,
+      "z_max": 30.4,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "slab_upper",
+      "polygon": [
+        [
+          -18.0,
+          -0.8
+        ],
+        [
+          18.0,
+          -0.8
+        ],
+        [
+          18.0,
+          9.8
+        ],
+        [
+          -18.0,
+          9.8
+        ]
+      ],
+      "z_min": 33.2,
+      "z_max": 52.4,
       "role": "tower",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -110,23 +137,31 @@
     },
     {
       "role": "shaft",
-      "count": 9,
+      "count": 5,
       "height": 3.2,
-      "zone": "slab_tower",
+      "zone": "slab_lower",
       "z_start": 14.4,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 5,
+      "height": 3.2,
+      "zone": "slab_upper",
+      "z_start": 33.2,
       "wall_thickness": 0.28
     },
     {
       "role": "crown",
       "count": 1,
       "height": 3.2,
-      "zone": "slab_tower",
+      "zone": "slab_upper",
       "z_start": null,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Iconic ochre-yellow and green Brutalist mixed-use megastructure combining a wide 4-storey bustling podium and skylight atrium with a slender 20-storey residential slab, external lift cores, deep sunshades, and rooftop water tanks.",
-  "appearance_notes": "Iconic ochre-yellow and green Brutalist mixed-use megastructure combining a wide 4-storey bustling podium and skylight atrium with a slender 20-storey residential slab, external lift cores, deep sunshades, and rooftop water tanks.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "DP Architects' landmark 31-storey Brutalist mixed-use megastructure in bold crimson-red and white concrete waffle grids, uniting a wide stepped shopping-atrium podium with glazed skylight lanterns and landscaped roof deck to a slender residential slab pierced by mid-tower 'streets-in-the-air' sky-corridors and flanked by expressive external lift cores.",
+  "appearance_notes": "DP Architects' landmark 31-storey Brutalist mixed-use megastructure in bold crimson-red and white concrete waffle grids, uniting a wide stepped shopping-atrium podium with glazed skylight lanterns and landscaped roof deck to a slender residential slab pierced by mid-tower 'streets-in-the-air' sky-corridors and flanked by expressive external lift cores.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }

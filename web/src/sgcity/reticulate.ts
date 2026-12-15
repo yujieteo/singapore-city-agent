@@ -1117,6 +1117,8 @@ export function buildTileBuffers(data: SpatialTile, opts: { highDetail: boolean 
     const spanZ = maxz - minz;
     const rad = Math.max(4, 0.55 * Math.hypot(spanX, spanZ));
     boxes.push({ rec, minx, maxx, minz, maxz, cx, cz, rad });
+    // Skip coarse OSM extrusion where a 1:1 Tier-3 Hero URDF landmark renders in-world (PickBox above still enables click inspection!)
+    if ((rec.s & (1 << 10)) !== 0) continue;
 
     let area2 = 0;
     for (let i = 0; i < n; i++) {

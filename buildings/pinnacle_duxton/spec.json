@@ -8,19 +8,19 @@
     "lon": 103.8414,
     "footprint": [
       [
-        -23.0,
+        -29.0,
         -7.0
       ],
       [
-        23.0,
+        29.0,
         -7.0
       ],
       [
-        23.0,
+        29.0,
         7.0
       ],
       [
-        -23.0,
+        -29.0,
         7.0
       ]
     ],
@@ -52,24 +52,24 @@
       "name": "tower_a",
       "polygon": [
         [
-          -22.0,
-          -6.0
+          -28.3,
+          -5.7
         ],
         [
-          -11.0,
-          -6.0
+          -19.7,
+          -5.7
         ],
         [
-          -11.0,
-          6.0
+          -19.7,
+          5.7
         ],
         [
-          -22.0,
-          6.0
+          -28.3,
+          5.7
         ]
       ],
       "z_min": 0.0,
-      "z_max": 52.8,
+      "z_max": 54.4,
       "role": "tower",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -79,24 +79,24 @@
       "name": "tower_b",
       "polygon": [
         [
-          -5.5,
-          -6.0
+          -16.3,
+          -5.7
         ],
         [
-          5.5,
-          -6.0
+          -7.7,
+          -5.7
         ],
         [
-          5.5,
-          6.0
+          -7.7,
+          5.7
         ],
         [
-          -5.5,
-          6.0
+          -16.3,
+          5.7
         ]
       ],
       "z_min": 0.0,
-      "z_max": 52.8,
+      "z_max": 54.4,
       "role": "tower",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -106,24 +106,78 @@
       "name": "tower_c",
       "polygon": [
         [
-          11.0,
-          -6.0
+          -4.3,
+          -5.7
         ],
         [
-          22.0,
-          -6.0
+          4.3,
+          -5.7
         ],
         [
-          22.0,
-          6.0
+          4.3,
+          5.7
         ],
         [
-          11.0,
-          6.0
+          -4.3,
+          5.7
         ]
       ],
       "z_min": 0.0,
-      "z_max": 52.8,
+      "z_max": 54.4,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "tower_d",
+      "polygon": [
+        [
+          7.7,
+          -5.7
+        ],
+        [
+          16.3,
+          -5.7
+        ],
+        [
+          16.3,
+          5.7
+        ],
+        [
+          7.7,
+          5.7
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 54.4,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "tower_e",
+      "polygon": [
+        [
+          19.7,
+          -5.7
+        ],
+        [
+          28.3,
+          -5.7
+        ],
+        [
+          28.3,
+          5.7
+        ],
+        [
+          19.7,
+          5.7
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 54.4,
       "role": "tower",
       "roof_shape": "flat",
       "roof_height": 0.0,
@@ -142,7 +196,7 @@
     {
       "role": "shaft",
       "count": 14,
-      "height": 3.2,
+      "height": 3.3,
       "zone": "tower_a",
       "z_start": null,
       "wall_thickness": 0.28
@@ -150,7 +204,7 @@
     {
       "role": "crown",
       "count": 1,
-      "height": 3.2,
+      "height": 3.4,
       "zone": "tower_a",
       "z_start": null,
       "wall_thickness": 0.28
@@ -166,7 +220,7 @@
     {
       "role": "shaft",
       "count": 14,
-      "height": 3.2,
+      "height": 3.3,
       "zone": "tower_b",
       "z_start": null,
       "wall_thickness": 0.28
@@ -174,7 +228,7 @@
     {
       "role": "crown",
       "count": 1,
-      "height": 3.2,
+      "height": 3.4,
       "zone": "tower_b",
       "z_start": null,
       "wall_thickness": 0.28
@@ -190,7 +244,7 @@
     {
       "role": "shaft",
       "count": 14,
-      "height": 3.2,
+      "height": 3.3,
       "zone": "tower_c",
       "z_start": null,
       "wall_thickness": 0.28
@@ -198,14 +252,62 @@
     {
       "role": "crown",
       "count": 1,
-      "height": 3.2,
+      "height": 3.4,
       "zone": "tower_c",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "void_deck",
+      "count": 1,
+      "height": 4.8,
+      "zone": "tower_d",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 14,
+      "height": 3.3,
+      "zone": "tower_d",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 3.4,
+      "zone": "tower_d",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "void_deck",
+      "count": 1,
+      "height": 4.8,
+      "zone": "tower_e",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 14,
+      "height": 3.3,
+      "zone": "tower_e",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 3.4,
+      "zone": "tower_e",
       "z_start": null,
       "wall_thickness": 0.28
     }
   ],
-  "evidence_summary": "Landmark high-rise HDB public housing estate featuring linked slender towers with deep rhythmic bay-window grids, recessed balconies, and two dramatic cantilevered landscaped skybridges at mid-height and roof crown.",
-  "appearance_notes": "Landmark high-rise HDB public housing estate featuring linked slender towers with deep rhythmic bay-window grids, recessed balconies, and two dramatic cantilevered landscaped skybridges at mid-height and roof crown.",
-  "source": "osm+onemap+gemini-4-neon-cli",
+  "evidence_summary": "ARC Studio + RSP's landmark 50-storey public housing towers featuring a staggered 'circuit-board' pixel matrix of projecting bay windows and recessed balconies, bridged by two continuous undulating landscaped skybridges at Level 26 and Level 50 with a terracotta sky-jogging track, viewing decks, sky-trees, and sculptural roof fins.",
+  "appearance_notes": "ARC Studio + RSP's landmark 50-storey public housing towers featuring a staggered 'circuit-board' pixel matrix of projecting bay windows and recessed balconies, bridged by two continuous undulating landscaped skybridges at Level 26 and Level 50 with a terracotta sky-jogging track, viewing decks, sky-trees, and sculptural roof fins.",
+  "source": "osm+onemap+web-arch+gemini-4-neon-cli",
   "revision_notes": []
 }
