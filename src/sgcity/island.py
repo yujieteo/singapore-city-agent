@@ -281,14 +281,24 @@ def _extract_all_multipolygons(
     list[tuple[int, sg.Polygon, str]],
     list[tuple[sg.Polygon, str]],
     list[tuple[int, dict[str, str], list[sg.Polygon]]],
+    dict[int, str],
 ]:
-    """Extract OSM multipolygon nature reserves, reservoirs/rivers, AND all 1,654 courtyard buildings in one pass!"""
+    """Extract OSM multipolygon nature reserves, reservoirs/rivers, 1,654 courtyard buildings & 168 type=building relation names!"""
     green_outers: dict[int, tuple[int, str, list[int]]] = {}
     water_outers: dict[int, tuple[str, list[int]]] = {}
     bldg_rels: dict[int, tuple[dict[str, str], list[int], list[int]]] = {}
+    part_name_by_way: dict[int, str] = {}
     needed_ways: set[int] = set()
     for obj in osmium.FileProcessor(str(pbf_path)).with_filter(osmium.filter.EntityFilter(osmium.osm.RELATION)):
-        if obj.tags.get("type") != "multipolygon":
+        rtype = obj.tags.get("type")
+        if rtype == "building":
+            rname = (obj.tags.get("name") or obj.tags.get("name:en") or "").strip()
+            if rname:
+                for m in obj.members:
+                    if m.type == "w" and m.role in ("part", "outline", "outer", ""):
+                        part_name_by_way.setdefault(m.ref, rname)
+            continue
+        if rtype != "multipolygon":
             continue
         is_b = "building" in obj.tags or "building:part" in obj.tags
         if is_b:
@@ -317,7 +327,7 @@ def _extract_all_multipolygons(
         needed_ways.update(ways)
 
     if not needed_ways:
-        return [], [], []
+        return [], [], [], part_name_by_way
 
     way_geoms: dict[int, sg.LineString] = {}
     for obj in (
@@ -396,7 +406,7 @@ def _extract_all_multipolygons(
         if wings_xz:
             out_bldgs.append((rid, tags, wings_xz))
 
-    return out_green, out_water, out_bldgs
+    return out_green, out_water, out_bldgs, part_name_by_way
 
 
 def _synthesize_compound_buildings(
@@ -963,14 +973,18 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
     sg_boundary = _extract_sg_boundary(pbf)
     sg_prep = sprep.prep(sg_boundary)
     b_minlon, b_minlat, b_maxlon, b_maxlat = sg_boundary.bounds
-    mp_greens, mp_waters, mp_buildings = _extract_all_multipolygons(pbf, sg_prep)
-    print(f"       Boundary + {len(mp_greens)} green reserves + {len(mp_waters)} reservoirs/rivers + {len(mp_buildings)} courtyard building relations ready in {time.time() - t0:.1f}s.")
+    mp_greens, mp_waters, mp_buildings, part_name_by_way = _extract_all_multipolygons(pbf, sg_prep)
+    print(
+        f"       Boundary + {len(mp_greens)} green reserves + {len(mp_waters)} reservoirs/rivers + "
+        f"{len(mp_buildings)} courtyard building relations + {len(part_name_by_way)} 3D relation parts ready in {time.time() - t0:.1f}s."
+    )
 
     print("  [2/5] Streaming all SG buildings, parts, greenery, trees, coastlines, roads & MRT...")
     # Separate `building` vs `building:part` + collect POI/address nodes & enclosing campus/estate sites for complete labelling!
     raw_buildings: list[dict[str, Any]] = []
     part_centroids_by_cell: dict[tuple[int, int], list[tuple[float, float, float, int]]] = defaultdict(list)
     poi_nodes_by_cell: dict[tuple[int, int], list[tuple[float, float, int, str, str]]] = defaultdict(list)
+    major_civic_nodes: list[tuple[int, float, float, str, str, str, str]] = []  # (id, x, z, kind, name, addr, hn)
     site_polys_by_cell: dict[tuple[int, int], list[tuple[float, float, float, float, int, str, str, Any]]] = defaultdict(list)
     built_compound_sites: list[tuple[int, str, str, str, str, str, sg.Polygon]] = []
     overview_labels: list[list[Any]] = []  # [x, z, h, kind, name] (kind: 1=mrt, 2=park/water, 3=landmark/mall/campus)
@@ -1169,6 +1183,8 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                         prio = 25
                     if prio > 0:
                         poi_nodes_by_cell[(int(x // 35), int(z // 35))].append((x, z, prio, n_name[:60], n_addr[:60]))
+                    if n_name and am_n in ("library", "community_centre", "university", "college", "hospital", "fire_station", "police", "place_of_worship"):
+                        major_civic_nodes.append((int(obj.id), x, z, am_n, n_name[:60], n_addr[:60], n_hn))
 
             # Extract ALL 16 Singapore street-object categories from raw OSM nodes (with labels & variants!)
             hw_n = (t.get("highway") or "").lower()
@@ -1364,6 +1380,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                 or t.get("building:name")
                 or t.get("short_name")
                 or t.get("alt_name")
+                or part_name_by_way.get(int(obj.id))
                 or t.get("operator")
                 or ""
             ).strip()
@@ -1596,7 +1613,77 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                     flat_sg.extend([int(round((px - tox) * 10.0)), int(round((pz - toz) * 10.0))])
                 tiles_green[(tgx, tgz)].append(flat_sg)
                 overview_labels.append([int(round(sc.x)), int(round(sc.y)), 24, 3, sname[:48]])
-    print(f"       Recovered +{rel_building_wings:,} courtyard building relation wings & +{synthesized_wings:,} synthesized wings across {synthesized_sites:,} unmapped SG campuses!")
+    # Also recover major named Singapore civic/library/CC/college/hospital nodes with ZERO building within 36m!
+    recovered_civic_nodes = 0
+    for nid, nx, nz, nkind, nname, naddr, nhn in major_civic_nodes:
+        gx_n, gz_n = int(nx // 40), int(nz // 40)
+        near_b = False
+        for ddx in (-1, 0, 1):
+            for ddz in (-1, 0, 1):
+                for bx, bz in existing_bldg_cells.get((gx_n + ddx, gz_n + ddz), ()):
+                    if (bx - nx) ** 2 + (bz - nz) ** 2 <= 36.0 ** 2:
+                        near_b = True
+                        break
+                if near_b:
+                    break
+            if near_b:
+                break
+        if near_b:
+            continue
+        # Align synthesized civic landmark along nearest road tangent!
+        rcx, rcz = int(nx // 40), int(nz // 40)
+        best_d2 = 1e12
+        ang_rad = 0.0
+        for ddx in (-1, 0, 1):
+            for ddz in (-1, 0, 1):
+                for rmx, rmz, rang, _ in road_tangents_by_cell.get((rcx + ddx, rcz + ddz), ()):
+                    d2 = (rmx - nx) ** 2 + (rmz - nz) ** 2
+                    if d2 < best_d2:
+                        best_d2 = d2
+                        ang_rad = math.radians(rang)
+        bw_c, bd_c = (28.0, 18.0) if nkind in ("library", "community_centre", "college", "university", "hospital") else (20.0, 15.0)
+        ca_c, sa_c = math.cos(ang_rad), math.sin(ang_rad)
+        hw_c, hd_c = bw_c * 0.5, bd_c * 0.5
+        c_ring = [
+            (nx + lx * ca_c - lz * sa_c, nz + lx * sa_c + lz * ca_c)
+            for lx, lz in ((-hw_c, -hd_c), (hw_c, -hd_c), (hw_c, hd_c), (-hw_c, hd_c))
+        ]
+        lname = nname.lower()
+        if nkind == "place_of_worship":
+            ctyp = 4 if ("mosque" in lname or "masjid" in lname or "surau" in lname) else (5 if "temple" in lname else 3)
+            ch_c, clvls, croof = 13.5, 2, (3 if ctyp == 4 else (4 if ctyp == 5 else 2))
+        else:
+            ctyp, ch_c, clvls, croof = 8, (16.0 if nkind in ("library", "community_centre", "college", "university", "hospital") else 11.5), 4, 2
+        raw_buildings.append(
+            {
+                "id": 850_000_000 + recovered_civic_nodes,
+                "is_part": False,
+                "ring": c_ring,
+                "area": bw_c * bd_c,
+                "cx": nx,
+                "cz": nz,
+                "bw": bw_c,
+                "bd": bd_c,
+                "ang": ang_rad,
+                "typ": ctyp,
+                "h": ch_c,
+                "min_h": 0.0,
+                "lvls": clvls,
+                "roof_id": croof,
+                "skills": SKILL_TROPICAL_SUNSHADE | SKILL_CURTAIN_WALL | SKILL_ROOFTOP_TANK_PV,
+                "name": nname,
+                "addr": naddr,
+                "hn": nhn,
+            }
+        )
+        existing_bldg_cells[(gx_n, gz_n)].append((nx, nz))
+        overview_labels.append([int(round(nx)), int(round(nz)), int(round(ch_c)) + 6, 3, nname[:48]])
+        recovered_civic_nodes += 1
+
+    print(
+        f"       Recovered +{rel_building_wings:,} courtyard building relation wings, "
+        f"+{synthesized_wings:,} campus wings ({synthesized_sites:,} sites) & +{recovered_civic_nodes:,} orphan civic landmarks!"
+    )
 
     from sgcity.catalog_buildings import BUILDING_META
 
@@ -1675,8 +1762,9 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             best_n = ""
             best_a = ""
             # Tall towers (> 25m) only accept major building/office/mall/hotel/landmark POIs (prio >= 65),
-            # never ground-floor retail/cafe/salon tenants (e.g. Starbucks, Watsons, Sandwich Shop)!
-            min_poi_prio = 65 if rec["h"] > 25.0 else 0
+            # and heritage shophouses that already have a real street address prefer civic/heritage names (prio >= 60)
+            # over tiny ground-floor retail/cafe/tattoo/noodle tenants!
+            min_poi_prio = 65 if rec["h"] > 25.0 else (60 if (rec["typ"] == 1 and rec["addr"]) else 0)
             for dx in (-1, 0, 1):
                 for dz in (-1, 0, 1):
                     for nx, nz, nprio, nname, naddr in poi_nodes_by_cell.get((p0x + dx, p0z + dz), ()):
