@@ -1,0 +1,112 @@
+{
+  "site": {
+    "building_id": "sultan_mosque",
+    "name": "Masjid Sultan",
+    "district": "Kampong Gelam",
+    "address": "3 Muscat Street, Singapore 198833",
+    "lat": 1.3023,
+    "lon": 103.859,
+    "footprint": [
+      [
+        -15.0,
+        -11.0
+      ],
+      [
+        15.0,
+        -11.0
+      ],
+      [
+        15.0,
+        11.0
+      ],
+      [
+        -15.0,
+        11.0
+      ]
+    ],
+    "osm_id": "way/155990076",
+    "building_type": "Cultural Landmark",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:housenumber": "3",
+      "addr:postcode": "198833",
+      "addr:street": "Muscat Street",
+      "amenity": "place_of_worship",
+      "building": "yes",
+      "check_date": "2026-11-22",
+      "check_date:opening_hours": "2026-11-22",
+      "denomination": "sunni",
+      "image": "https://images.mapillary.com/XTxFCH9Y3D5cuF-1eyhCjg/thumb-2048.jpg",
+      "mapillary": "489742402477892",
+      "name": "Masjid Sultan",
+      "name:ja": "\u30b5\u30eb\u30bf\u30f3\u30e2\u30b9\u30af",
+      "name:ko": "\uc220\ud0c4 \ubaa8\uc2a4\ud06c",
+      "name:ms": "Masjid Sultan",
+      "name:zh": "\u82cf\u4e39\u56de\u6559\u5802",
+      "opening_hours": "Mo-Th 10:00-12:00, 14:00-16:00; Sa-Su 10:00-12:00, 14:00-16:00",
+      "operator": "Majlis Ugama Islam Singapura",
+      "operator:wikidata": "Q6738012",
+      "phone": "+65 6293 4405",
+      "religion": "muslim",
+      "start_date": "1932",
+      "wheelchair": "yes",
+      "wikidata": "Q1907146",
+      "wikimedia_commons": "Category:Masjid Sultan",
+      "wikipedia": "en:Sultan Mosque"
+    }
+  },
+  "zones": [
+    {
+      "name": "main",
+      "polygon": [
+        [
+          -15.0,
+          -11.0
+        ],
+        [
+          15.0,
+          -11.0
+        ],
+        [
+          15.0,
+          11.0
+        ],
+        [
+          -15.0,
+          11.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 13.6,
+      "role": "main",
+      "roof_shape": "dome",
+      "roof_height": 11.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 2,
+      "height": 4.2,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Indo-Saracenic Kampong Gelam sanctuary crowned by twin monumental golden onion domes on ringed drums, four corner minarets with balconies and cupolas, pointed arches, crenelated parapets, and operable timber sanctuary doors.",
+  "appearance_notes": "Indo-Saracenic Kampong Gelam sanctuary crowned by twin monumental golden onion domes on ringed drums, four corner minarets with balconies and cupolas, pointed arches, crenelated parapets, and operable timber sanctuary doors.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

@@ -1,0 +1,75 @@
+"""bsdk_v4 — Six-level articulated building SDK (L0-L5) for Building Singapore with Agents."""
+
+from bsdk_v4.building import (
+    Building,
+    Joint,
+    JointType,
+    Opening,
+    Part,
+    Slot,
+    Storey,
+    WallEdge,
+    add_slots,
+    assemble,
+    face_slot,
+    place_into,
+    roof_slot,
+    wall_slot,
+)
+from bsdk_v4.export import build_webgl_payload, export_urdf, export_webgl_bundle
+from bsdk_v4.kernel import geometry
+from bsdk_v4.materials import (
+    Material,
+    SEMANTIC_CLASSES,
+    SEMANTIC_COLORS,
+    SG_MATERIALS,
+    TEXTURE_IDS,
+    infer_semantic_class,
+)
+from bsdk_v4.spec import (
+    BuildingSpec,
+    MassZone,
+    SiteSpec,
+    StoreyBand,
+    load_spec,
+    normalize_footprint_lonlat,
+    save_spec,
+)
+from bsdk_v4.testing import TestAssertion, TestContext, TestReport
+
+__all__ = [
+    "Building",
+    "BuildingSpec",
+    "Joint",
+    "JointType",
+    "MassZone",
+    "Material",
+    "Opening",
+    "Part",
+    "SEMANTIC_CLASSES",
+    "SEMANTIC_COLORS",
+    "SG_MATERIALS",
+    "SiteSpec",
+    "Slot",
+    "Storey",
+    "StoreyBand",
+    "TEXTURE_IDS",
+    "TestAssertion",
+    "TestContext",
+    "TestReport",
+    "WallEdge",
+    "add_slots",
+    "assemble",
+    "build_webgl_payload",
+    "export_urdf",
+    "export_webgl_bundle",
+    "face_slot",
+    "geometry",
+    "infer_semantic_class",
+    "load_spec",
+    "normalize_footprint_lonlat",
+    "place_into",
+    "roof_slot",
+    "save_spec",
+    "wall_slot",
+]

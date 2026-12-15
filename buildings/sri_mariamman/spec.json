@@ -1,0 +1,151 @@
+{
+  "site": {
+    "building_id": "sri_mariamman",
+    "name": "Sri Mariamman Temple",
+    "district": "Chinatown",
+    "address": "244 South Bridge Road, Singapore 058793",
+    "lat": 1.2827,
+    "lon": 103.8452,
+    "footprint": [
+      [
+        -11.0,
+        -15.0
+      ],
+      [
+        11.0,
+        -15.0
+      ],
+      [
+        11.0,
+        15.0
+      ],
+      [
+        -11.0,
+        15.0
+      ]
+    ],
+    "osm_id": "way/300380459",
+    "building_type": "Cultural Landmark",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:housenumber": "244",
+      "addr:postcode": "058793",
+      "addr:street": "South Bridge Road",
+      "air_conditioning": "no",
+      "amenity": "place_of_worship",
+      "building": "temple",
+      "building:levels": "2",
+      "height": "10",
+      "image": "https://images.mapillary.com/G32xz0SNTXadgj3A5eKC6A/thumb-2048.jpg",
+      "is_in:country": "Singapore",
+      "is_in:country_code": "SG",
+      "mapillary": "490453782073663",
+      "name": "Sri Mariamman Temple",
+      "name:en": "Sri Mariamman Temple",
+      "name:fi": "Sri Mariammanin temppeli",
+      "name:hi": "\u0936\u094d\u0930\u0940 \u092e\u0930\u093f\u0905\u092e\u094d\u092e\u0928 \u092e\u0902\u0926\u093f\u0930, \u0938\u093f\u0902\u0917\u093e\u092a\u0941\u0930",
+      "name:ja": "\u30b9\u30ea\u30fb\u30de\u30ea\u30a2\u30de\u30f3\u5bfa\u9662",
+      "name:ko": "\uc2a4\ub9ac \ub9c8\ub9ac\uc554\ub9cc \uc0ac\uc6d0",
+      "name:nl": "Sri Mariammantempel",
+      "name:ru": "\u0428\u0440\u0438 \u041c\u0430\u0440\u0438\u0430\u043c\u043c\u0430\u043d",
+      "name:ta": "\u0b9a\u0bbf\u0b99\u0bcd\u0b95\u0baa\u0bcd\u0baa\u0bc2\u0bb0\u0bcd \u0bae\u0b95\u0bbe \u0bae\u0bbe\u0bb0\u0bbf\u0baf\u0bae\u0bcd\u0bae\u0ba9\u0bcd \u0b95\u0bcb\u0baf\u0bbf\u0bb2\u0bcd",
+      "name:zh": "\u9a6c\u91cc\u5b89\u66fc\u5e99",
+      "opening_hours": "Mo-Su 06:00-12:00; Mo-Su 18:00-21:00",
+      "phone": "+65 6223 4064",
+      "religion": "hindu",
+      "start_date": "1843",
+      "wheelchair": "limited",
+      "wikidata": "Q2428845",
+      "wikipedia": "en:Sri Mariamman Temple, Singapore"
+    }
+  },
+  "zones": [
+    {
+      "name": "sanctum",
+      "polygon": [
+        [
+          -9.0,
+          -9.0
+        ],
+        [
+          9.0,
+          -9.0
+        ],
+        [
+          9.0,
+          13.0
+        ],
+        [
+          -9.0,
+          13.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 8.8,
+      "role": "main",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "gopuram_base",
+      "polygon": [
+        [
+          -4.3,
+          -14.3
+        ],
+        [
+          4.3,
+          -14.3
+        ],
+        [
+          4.3,
+          -8.7
+        ],
+        [
+          -4.3,
+          -8.7
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 10.0,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 4.8,
+      "zone": "sanctum",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 4.0,
+      "zone": "sanctum",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 2,
+      "height": 5.0,
+      "zone": "gopuram_base",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Singapore's oldest Hindu temple featuring its six-tiered polychrome Dravidian gopuram tower topped by a barrel-vaulted roof and five golden kalasam finials, colonnaded compound wall, mandapa hall, and carved timber gates.",
+  "appearance_notes": "Singapore's oldest Hindu temple featuring its six-tiered polychrome Dravidian gopuram tower topped by a barrel-vaulted roof and five golden kalasam finials, colonnaded compound wall, mandapa hall, and carved timber gates.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

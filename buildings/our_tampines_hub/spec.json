@@ -1,0 +1,133 @@
+{
+  "site": {
+    "building_id": "our_tampines_hub",
+    "name": "Our Tampines Hub",
+    "district": "Tampines",
+    "address": "1 Tampines Walk, Singapore 528523",
+    "lat": 1.3531,
+    "lon": 103.9403,
+    "footprint": [
+      [
+        -22.0,
+        -16.0
+      ],
+      [
+        22.0,
+        -16.0
+      ],
+      [
+        22.0,
+        16.0
+      ],
+      [
+        -22.0,
+        16.0
+      ]
+    ],
+    "osm_id": "way/231670457",
+    "building_type": "HDB Heartland",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:housenumber": "1",
+      "addr:postcode": "528523",
+      "addr:street": "Tampines Walk",
+      "building": "yes",
+      "leisure": "sports_centre",
+      "name": "Our Tampines Hub",
+      "name:zh": "\u6de1\u6ee8\u5c3c\u5929\u5730",
+      "website": "https://ourtampineshub.sg/",
+      "wheelchair": "limited",
+      "wikidata": "Q5930688",
+      "wikipedia": "en:Our Tampines Hub"
+    }
+  },
+  "zones": [
+    {
+      "name": "podium",
+      "polygon": [
+        [
+          -22.0,
+          -16.0
+        ],
+        [
+          22.0,
+          -16.0
+        ],
+        [
+          22.0,
+          16.0
+        ],
+        [
+          -22.0,
+          16.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 13.6,
+      "role": "podium",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "upper_terrace",
+      "polygon": [
+        [
+          -18.0,
+          -10.0
+        ],
+        [
+          18.0,
+          -10.0
+        ],
+        [
+          18.0,
+          14.0
+        ],
+        [
+          -18.0,
+          14.0
+        ]
+      ],
+      "z_min": 13.6,
+      "z_max": 21.6,
+      "role": "setback",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "podium",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "podium",
+      "count": 2,
+      "height": 4.2,
+      "zone": "podium",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 2,
+      "height": 4.0,
+      "zone": "upper_terrace",
+      "z_start": 13.6,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Singapore's flagship integrated community hub featuring terraced landscaped sky-podiums, a grand shaded Festive Plaza entrance, vertical timber-and-aluminium tropical louvre screens, glazed library wing, and rooftop stadium canopy.",
+  "appearance_notes": "Singapore's flagship integrated community hub featuring terraced landscaped sky-podiums, a grand shaded Festive Plaza entrance, vertical timber-and-aluminium tropical louvre screens, glazed library wing, and rooftop stadium canopy.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

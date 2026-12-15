@@ -1,0 +1,108 @@
+{
+  "site": {
+    "building_id": "national_gallery",
+    "name": "National Gallery Singapore (Former Supreme Court)",
+    "district": "Civic District",
+    "address": "1 St Andrew's Road, Singapore 178957",
+    "lat": 1.2902,
+    "lon": 103.8515,
+    "footprint": [
+      [
+        -21.0,
+        -13.0
+      ],
+      [
+        21.0,
+        -13.0
+      ],
+      [
+        21.0,
+        13.0
+      ],
+      [
+        -21.0,
+        13.0
+      ]
+    ],
+    "osm_id": "way/46595597",
+    "building_type": "Colonial Heritage",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:housenumber": "1",
+      "addr:postcode": "178957",
+      "addr:street": "Saint Andrew's Road",
+      "building": "yes",
+      "height": "25",
+      "heritage": "yes",
+      "name": "Old City Hall",
+      "name:ms": "Dewan Bandaraya SingapuraDewan Bandaraya Singapura",
+      "name:zh": "\u524d\u653f\u5e9c\u5927\u53a6",
+      "old_name": "City Hall",
+      "start_date": "1929",
+      "wikidata": "Q3531770",
+      "wikipedia": "en:City Hall, Singapore"
+    }
+  },
+  "zones": [
+    {
+      "name": "main",
+      "polygon": [
+        [
+          -21.0,
+          -13.0
+        ],
+        [
+          21.0,
+          -13.0
+        ],
+        [
+          21.0,
+          13.0
+        ],
+        [
+          -21.0,
+          13.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 19.6,
+      "role": "main",
+      "roof_shape": "dome",
+      "roof_height": 10.5,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.6,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 2,
+      "height": 4.8,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 4.4,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Monumental Neoclassical civic landmark with 8-column Corinthian portico, sculpted pediment tympanum, rusticated granite base, colonnaded wings, and ribbed copper-patina rotunda dome crowned by a cupola lantern.",
+  "appearance_notes": "Monumental Neoclassical civic landmark with 8-column Corinthian portico, sculpted pediment tympanum, rusticated granite base, colonnaded wings, and ribbed copper-patina rotunda dome crowned by a cupola lantern.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

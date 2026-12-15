@@ -1,0 +1,101 @@
+{
+  "site": {
+    "building_id": "tampines_hdb_slab",
+    "name": "Blk 201A Tampines St 21 (HDB Slab Block)",
+    "district": "Tampines",
+    "address": "201A Tampines Street 21, Singapore 521201",
+    "lat": 1.3531,
+    "lon": 103.9532,
+    "footprint": [
+      [
+        -17.0,
+        -6.3
+      ],
+      [
+        17.0,
+        -6.3
+      ],
+      [
+        17.0,
+        6.3
+      ],
+      [
+        -17.0,
+        6.3
+      ]
+    ],
+    "osm_id": "way/76185179",
+    "building_type": "HDB Heartland",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:housenumber": "201B",
+      "addr:postcode": "522201",
+      "addr:street": "Tampines Street 21",
+      "building": "apartments",
+      "building:levels": "4",
+      "building:use": "residential;commercial"
+    }
+  },
+  "zones": [
+    {
+      "name": "main",
+      "polygon": [
+        [
+          -17.0,
+          -6.3
+        ],
+        [
+          17.0,
+          -6.3
+        ],
+        [
+          17.0,
+          6.3
+        ],
+        [
+          -17.0,
+          6.3
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 37.6,
+      "role": "main",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "void_deck",
+      "count": 1,
+      "height": 4.6,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 10,
+      "height": 3.0,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 3.0,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Classic 12-storey Tampines HDB slab block with an open ground-floor void deck, pilotis columns, operable sliding lift doors, stacked common access corridors with terracotta and blue bands, tropical sunshades, rear AC ledges, and rooftop water tanks with SolarNova PV panels.",
+  "appearance_notes": "Classic 12-storey Tampines HDB slab block with an open ground-floor void deck, pilotis columns, operable sliding lift doors, stacked common access corridors with terracotta and blue bands, tropical sunshades, rear AC ledges, and rooftop water tanks with SolarNova PV panels.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

@@ -1,0 +1,103 @@
+{
+  "site": {
+    "building_id": "chinatown_shophouse",
+    "name": "Pagoda Street Heritage Shophouse",
+    "district": "Chinatown",
+    "address": "42 Pagoda Street, Singapore 059201",
+    "lat": 1.2837,
+    "lon": 103.8442,
+    "footprint": [
+      [
+        -3.2,
+        -7.8
+      ],
+      [
+        3.2,
+        -7.8
+      ],
+      [
+        3.2,
+        7.8
+      ],
+      [
+        -3.2,
+        7.8
+      ]
+    ],
+    "osm_id": "way/172769460",
+    "building_type": "Heritage Shophouse",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:housenumber": "56",
+      "addr:street": "Pagoda Street",
+      "building": "apartments",
+      "building:levels": "3",
+      "height": "10",
+      "roof:colour": "#ff3333",
+      "source": "Bing",
+      "start_date": "1830"
+    }
+  },
+  "zones": [
+    {
+      "name": "main",
+      "polygon": [
+        [
+          -3.2,
+          -7.8
+        ],
+        [
+          3.2,
+          -7.8
+        ],
+        [
+          3.2,
+          7.8
+        ],
+        [
+          -3.2,
+          7.8
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 11.4,
+      "role": "main",
+      "roof_shape": "gabled",
+      "roof_height": 2.6,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 4.2,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 1,
+      "height": 3.6,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 3.6,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "3-storey Late-style Chinatown shophouse with ground-floor five-foot way (kaki lima), pintu pagar swing doors, 3-bay louvered timber shutters with semicircular fanlights, bracketed cornice, and pitched clay-tile roof with ventilated jack roof.",
+  "appearance_notes": "3-storey Late-style Chinatown shophouse with ground-floor five-foot way (kaki lima), pintu pagar swing doors, 3-bay louvered timber shutters with semicircular fanlights, bracketed cornice, and pitched clay-tile roof with ventilated jack roof.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

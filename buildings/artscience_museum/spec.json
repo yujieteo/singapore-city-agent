@@ -1,0 +1,95 @@
+{
+  "site": {
+    "building_id": "artscience_museum",
+    "name": "ArtScience Museum",
+    "district": "Marina Bay",
+    "address": "6 Bayfront Avenue, Singapore 018974",
+    "lat": 1.2863,
+    "lon": 103.8593,
+    "footprint": [
+      [
+        -16.0,
+        -16.0
+      ],
+      [
+        16.0,
+        -16.0
+      ],
+      [
+        16.0,
+        16.0
+      ],
+      [
+        -16.0,
+        16.0
+      ]
+    ],
+    "osm_id": "way/827855854",
+    "building_type": "Marina Bay Icon",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "building": "roof",
+      "building:colour": "#506674",
+      "building:levels": "1",
+      "building:material": "glass",
+      "building:part": "yes",
+      "height": "6",
+      "layer": "1",
+      "roof:colour": "#506674",
+      "roof:direction": "290",
+      "roof:material": "metal"
+    }
+  },
+  "zones": [
+    {
+      "name": "main",
+      "polygon": [
+        [
+          -7.0,
+          -7.0
+        ],
+        [
+          7.0,
+          -7.0
+        ],
+        [
+          7.0,
+          7.0
+        ],
+        [
+          -7.0,
+          7.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 12.0,
+      "role": "main",
+      "roof_shape": "curved",
+      "roof_height": 12.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 4.5,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 2,
+      "height": 3.75,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Ten-petal lotus-inspired museum radiating asymmetrically upward from a circular water-lily reflecting pond plinth, with sculpted white curved gallery fingers, angled skylight tips, and operable glass entry doors.",
+  "appearance_notes": "Ten-petal lotus-inspired museum radiating asymmetrically upward from a circular water-lily reflecting pond plinth, with sculpted white curved gallery fingers, angled skylight tips, and operable glass entry doors.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

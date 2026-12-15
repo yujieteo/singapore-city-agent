@@ -1,0 +1,132 @@
+{
+  "site": {
+    "building_id": "peoples_park_complex",
+    "name": "People's Park Complex",
+    "district": "Chinatown",
+    "address": "1 Park Road, Singapore 059108",
+    "lat": 1.2842,
+    "lon": 103.8424,
+    "footprint": [
+      [
+        -19.0,
+        -12.0
+      ],
+      [
+        19.0,
+        -12.0
+      ],
+      [
+        19.0,
+        12.0
+      ],
+      [
+        -19.0,
+        12.0
+      ]
+    ],
+    "osm_id": "way/44414589",
+    "building_type": "Brutalist Modernist",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:postcode": "059108",
+      "building": "yes",
+      "height": "25",
+      "name": "People's Park Complex",
+      "name:zh": "\u73cd\u73e0\u574a",
+      "roof:colour": "#666633",
+      "start_date": "1973",
+      "wikidata": "Q7165657",
+      "wikimedia_commons": "Category:People's_Park_Complex",
+      "wikipedia": "en:People's Park Complex"
+    }
+  },
+  "zones": [
+    {
+      "name": "podium",
+      "polygon": [
+        [
+          -19.0,
+          -12.0
+        ],
+        [
+          19.0,
+          -12.0
+        ],
+        [
+          19.0,
+          12.0
+        ],
+        [
+          -19.0,
+          12.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 14.4,
+      "role": "podium",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "slab_tower",
+      "polygon": [
+        [
+          -16.0,
+          -1.25
+        ],
+        [
+          16.0,
+          -1.25
+        ],
+        [
+          16.0,
+          9.25
+        ],
+        [
+          -16.0,
+          9.25
+        ]
+      ],
+      "z_min": 14.4,
+      "z_max": 46.4,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "podium",
+      "count": 4,
+      "height": 3.6,
+      "zone": "podium",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 9,
+      "height": 3.2,
+      "zone": "slab_tower",
+      "z_start": 14.4,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 3.2,
+      "zone": "slab_tower",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Iconic ochre-yellow and green Brutalist mixed-use megastructure combining a wide 4-storey bustling podium and skylight atrium with a slender 20-storey residential slab, external lift cores, deep sunshades, and rooftop water tanks.",
+  "appearance_notes": "Iconic ochre-yellow and green Brutalist mixed-use megastructure combining a wide 4-storey bustling podium and skylight atrium with a slender 20-storey residential slab, external lift cores, deep sunshades, and rooftop water tanks.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

@@ -1,0 +1,130 @@
+{
+  "site": {
+    "building_id": "fullerton_hotel",
+    "name": "The Fullerton Hotel Singapore",
+    "district": "Marina Bay",
+    "address": "1 Fullerton Square, Singapore 049178",
+    "lat": 1.2862,
+    "lon": 103.853,
+    "footprint": [
+      [
+        -20.0,
+        -12.0
+      ],
+      [
+        20.0,
+        -12.0
+      ],
+      [
+        20.0,
+        12.0
+      ],
+      [
+        -20.0,
+        12.0
+      ]
+    ],
+    "osm_id": "way/46595395",
+    "building_type": "Colonial Heritage",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:housenumber": "1",
+      "addr:postcode": "049178",
+      "addr:street": "Fullerton Square",
+      "air_conditioning": "yes",
+      "building": "yes",
+      "building:colour": "#c7c3b7",
+      "building:height": "37",
+      "building:material": "concrete",
+      "email": "info@fullertonhotel.com",
+      "height": "25",
+      "image": "https://images.mapillary.com/flRBj4pphLxF940IIL-24w/thumb-2048.jpg",
+      "internet_access": "wlan",
+      "internet_access:fee": "no",
+      "mapillary": "268549541637634",
+      "name": "The Fullerton Hotel",
+      "name:ar": "\u0641\u0646\u062f\u0642 \u0641\u0648\u0644\u0631\u062a\u0648\u0646 \u0633\u0646\u063a\u0627\u0641\u0648\u0631\u0629",
+      "name:en": "The Fullerton Hotel",
+      "name:fa": "\u0647\u062a\u0644 \u0641\u0648\u0644\u0631\u062a\u0648\u0646 \u0633\u0646\u06af\u0627\u067e\u0648\u0631",
+      "name:id": "The Fullerton Hotel Singapura",
+      "name:ja": "\u30d5\u30e9\u30c8\u30f3 \u30db\u30c6\u30eb",
+      "name:ko": "\ub354 \ud480\ub7ec\ud134 \ud638\ud154",
+      "name:zh": "\u5bcc\u4e3d\u6566\u9152\u5e97",
+      "old_name": "General Post Office Building",
+      "phone": "+65 6733 8388",
+      "roof:colour": "#bb7961",
+      "roof:height": "3",
+      "roof:material": "roof_tiles",
+      "roof:shape": "flat",
+      "rooms": "400",
+      "stars": "5",
+      "start_date": "1924",
+      "tourism": "hotel",
+      "website": "https://www.fullertonhotels.com/en/singapore/the-fullerton-hotel",
+      "wikidata": "Q4409125",
+      "wikimedia_commons": "Category:The Fullerton Hotel Singapore",
+      "wikipedia": "en:The Fullerton Hotel Singapore"
+    }
+  },
+  "zones": [
+    {
+      "name": "main",
+      "polygon": [
+        [
+          -20.0,
+          -12.0
+        ],
+        [
+          20.0,
+          -12.0
+        ],
+        [
+          20.0,
+          12.0
+        ],
+        [
+          -20.0,
+          12.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 26.4,
+      "role": "main",
+      "roof_shape": "flat",
+      "roof_height": 2.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.4,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 4,
+      "height": 4.2,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 4.2,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Neoclassical Palladian landmark wrapped in giant-order fluted Doric colonnades above a rusticated granite arcade base, topped by a bold bracketed cornice, rooftop balustrade, and pedimented riverfront portico.",
+  "appearance_notes": "Neoclassical Palladian landmark wrapped in giant-order fluted Doric colonnades above a rusticated granite arcade base, topped by a bold bracketed cornice, rooftop balustrade, and pedimented riverfront portico.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

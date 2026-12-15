@@ -1,0 +1,209 @@
+{
+  "site": {
+    "building_id": "victoria_theatre",
+    "name": "Victoria Theatre & Concert Hall",
+    "district": "Civic District",
+    "address": "9 Empress Place, Singapore 179556",
+    "lat": 1.2882,
+    "lon": 103.8516,
+    "footprint": [
+      [
+        -19.0,
+        -9.25
+      ],
+      [
+        19.0,
+        -9.25
+      ],
+      [
+        19.0,
+        9.25
+      ],
+      [
+        -19.0,
+        9.25
+      ]
+    ],
+    "osm_id": "way/46595390",
+    "building_type": "Colonial Heritage",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:housenumber": "1",
+      "addr:postcode": "179555",
+      "addr:street": "Empress Place",
+      "building": "yes",
+      "building:levels": "3",
+      "email": "nhb_acm_vs@nhb.gov.sg",
+      "facebook": "https://www.facebook.com/asiancivilisationsmuseum",
+      "fee": "yes",
+      "height": "15",
+      "image": "https://images.mapillary.com/IL_amV0yrHRuV0bk5XRkTQ/thumb-2048.jpg",
+      "mapillary": "322202262636164",
+      "museum": "history",
+      "name": "Asian Civilisations Museum",
+      "name:fr": "Mus\u00e9e des civilisations asiatiques",
+      "name:ko": "\uc544\uc2dc\uc544 \ubb38\uba85 \ubc15\ubb3c\uad00",
+      "name:pl": "Muzeum Cywilizacji Azjatyckich",
+      "name:zh": "\u4e9a\u6d32\u6587\u660e\u535a\u7269\u9986",
+      "old_name": "Old Government Offices",
+      "opening_hours": "10:00-19:00; Fr 10:00-21:00",
+      "phone": "+65 6332 7798",
+      "roof:colour": "#ff3333",
+      "short_name": "ACM",
+      "start_date": "1997;2003",
+      "tourism": "museum",
+      "website": "https://acm.org.sg/",
+      "wheelchair": "yes",
+      "wikidata": "Q633033",
+      "wikimedia_commons": "Category:Asian_Civilisations_Museum",
+      "wikipedia": "en:Asian Civilisations Museum"
+    }
+  },
+  "zones": [
+    {
+      "name": "west_hall",
+      "polygon": [
+        [
+          -19.0,
+          -9.25
+        ],
+        [
+          -4.0,
+          -9.25
+        ],
+        [
+          -4.0,
+          9.25
+        ],
+        [
+          -19.0,
+          9.25
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 15.6,
+      "role": "wing",
+      "roof_shape": "gabled",
+      "roof_height": 3.0,
+      "surveyed": true
+    },
+    {
+      "name": "east_hall",
+      "polygon": [
+        [
+          4.0,
+          -9.25
+        ],
+        [
+          19.0,
+          -9.25
+        ],
+        [
+          19.0,
+          9.25
+        ],
+        [
+          4.0,
+          9.25
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 15.6,
+      "role": "wing",
+      "roof_shape": "gabled",
+      "roof_height": 3.0,
+      "surveyed": true
+    },
+    {
+      "name": "clock_tower",
+      "polygon": [
+        [
+          -4.0,
+          -6.5
+        ],
+        [
+          4.0,
+          -6.5
+        ],
+        [
+          4.0,
+          1.5
+        ],
+        [
+          -4.0,
+          1.5
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 32.0,
+      "role": "tower",
+      "roof_shape": "dome",
+      "roof_height": 6.5,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "west_hall",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 2,
+      "height": 5.2,
+      "zone": "west_hall",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "east_hall",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 2,
+      "height": 5.2,
+      "zone": "east_hall",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "clock_tower",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 5,
+      "height": 4.4,
+      "zone": "clock_tower",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 4.8,
+      "zone": "clock_tower",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Twin Palladian white colonial halls bridged by a 54-metre central square clock tower featuring four illuminated clock dials, open arched belfry, copper-patina dome, pedimented porticos, and operable timber doors.",
+  "appearance_notes": "Twin Palladian white colonial halls bridged by a 54-metre central square clock tower featuring four illuminated clock dials, open arched belfry, copper-patina dome, pedimented porticos, and operable timber doors.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

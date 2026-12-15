@@ -1,0 +1,196 @@
+{
+  "site": {
+    "building_id": "marina_bay_sands",
+    "name": "Marina Bay Sands",
+    "district": "Marina Bay",
+    "address": "10 Bayfront Avenue, Singapore 018956",
+    "lat": 1.2834,
+    "lon": 103.8607,
+    "footprint": [
+      [
+        -31.0,
+        -11.0
+      ],
+      [
+        31.0,
+        -11.0
+      ],
+      [
+        31.0,
+        11.0
+      ],
+      [
+        -31.0,
+        11.0
+      ]
+    ],
+    "osm_id": "way/116800998",
+    "building_type": "Marina Bay Icon",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "building": "commercial",
+      "building:colour": "#c0bab2",
+      "building:levels": "57",
+      "building:material": "metal",
+      "building:min_level": "55",
+      "height": "207",
+      "image": "https://images.mapillary.com/8cV9byVHp0MI-66hk1tmtg/thumb-2048.jpg",
+      "layer": "3",
+      "mapillary": "298886978606661",
+      "min_height": "193",
+      "name": "SkyPark",
+      "name:en": "SkyPark",
+      "name:ko": "\uc2a4\uce74\uc774\ud30c\ud06c",
+      "start_date": "2010"
+    }
+  },
+  "zones": [
+    {
+      "name": "podium",
+      "polygon": [
+        [
+          -31.0,
+          -11.0
+        ],
+        [
+          31.0,
+          -11.0
+        ],
+        [
+          31.0,
+          11.0
+        ],
+        [
+          -31.0,
+          11.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 8.0,
+      "role": "podium",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "tower_1",
+      "polygon": [
+        [
+          -26.5,
+          -7.5
+        ],
+        [
+          -15.5,
+          -7.5
+        ],
+        [
+          -15.5,
+          7.5
+        ],
+        [
+          -26.5,
+          7.5
+        ]
+      ],
+      "z_min": 8.0,
+      "z_max": 52.0,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "tower_2",
+      "polygon": [
+        [
+          -5.5,
+          -7.5
+        ],
+        [
+          5.5,
+          -7.5
+        ],
+        [
+          5.5,
+          7.5
+        ],
+        [
+          -5.5,
+          7.5
+        ]
+      ],
+      "z_min": 8.0,
+      "z_max": 52.0,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "tower_3",
+      "polygon": [
+        [
+          15.5,
+          -7.5
+        ],
+        [
+          26.5,
+          -7.5
+        ],
+        [
+          26.5,
+          7.5
+        ],
+        [
+          15.5,
+          7.5
+        ]
+      ],
+      "z_min": 8.0,
+      "z_max": 52.0,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "podium",
+      "count": 2,
+      "height": 4.0,
+      "zone": "podium",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 11,
+      "height": 4.0,
+      "zone": "tower_1",
+      "z_start": 8.0,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 11,
+      "height": 4.0,
+      "zone": "tower_2",
+      "z_start": 8.0,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 11,
+      "height": 4.0,
+      "zone": "tower_3",
+      "z_start": 8.0,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Three sweeping sloped twin-leg hotel towers clad in glazed curtain walls and vertical solar fins, unified at the crown by the cantilevered boat-shaped Sands SkyPark deck with infinity pool and observation bow.",
+  "appearance_notes": "Three sweeping sloped twin-leg hotel towers clad in glazed curtain walls and vertical solar fins, unified at the crown by the cantilevered boat-shaped Sands SkyPark deck with infinity pool and observation bow.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

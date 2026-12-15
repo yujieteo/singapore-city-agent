@@ -1,0 +1,199 @@
+{
+  "site": {
+    "building_id": "joo_chiat_shophouse",
+    "name": "Koon Seng Road Peranakan Terrace",
+    "district": "Joo Chiat / Katong",
+    "address": "18\u201322 Koon Seng Road, Singapore 426968",
+    "lat": 1.3106,
+    "lon": 103.9024,
+    "footprint": [
+      [
+        -8.4,
+        -6.9
+      ],
+      [
+        8.4,
+        -6.9
+      ],
+      [
+        8.4,
+        6.9
+      ],
+      [
+        -8.4,
+        6.9
+      ]
+    ],
+    "osm_id": "way/310640058",
+    "building_type": "Heritage Shophouse",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:housenumber": "17",
+      "addr:street": "Koon Seng Road",
+      "building": "yes",
+      "source": "Bing"
+    }
+  },
+  "zones": [
+    {
+      "name": "unit_left",
+      "polygon": [
+        [
+          -8.4,
+          -6.9
+        ],
+        [
+          -2.8,
+          -6.9
+        ],
+        [
+          -2.8,
+          6.9
+        ],
+        [
+          -8.4,
+          6.9
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 11.2,
+      "role": "main",
+      "roof_shape": "gabled",
+      "roof_height": 2.5,
+      "surveyed": true
+    },
+    {
+      "name": "unit_mid",
+      "polygon": [
+        [
+          -2.8,
+          -6.9
+        ],
+        [
+          2.8,
+          -6.9
+        ],
+        [
+          2.8,
+          6.9
+        ],
+        [
+          -2.8,
+          6.9
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 11.2,
+      "role": "main",
+      "roof_shape": "gabled",
+      "roof_height": 2.5,
+      "surveyed": true
+    },
+    {
+      "name": "unit_right",
+      "polygon": [
+        [
+          2.8,
+          -6.9
+        ],
+        [
+          8.4,
+          -6.9
+        ],
+        [
+          8.4,
+          6.9
+        ],
+        [
+          2.8,
+          6.9
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 11.2,
+      "role": "main",
+      "roof_shape": "gabled",
+      "roof_height": 2.5,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 4.0,
+      "zone": "unit_left",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 1,
+      "height": 3.6,
+      "zone": "unit_left",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 3.6,
+      "zone": "unit_left",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 4.0,
+      "zone": "unit_mid",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 1,
+      "height": 3.6,
+      "zone": "unit_mid",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 3.6,
+      "zone": "unit_mid",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "base",
+      "count": 1,
+      "height": 4.0,
+      "zone": "unit_right",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 1,
+      "height": 3.6,
+      "zone": "unit_right",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 3.6,
+      "zone": "unit_right",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Row of three colourful Peranakan shophouses in ochre, dusty pink, and mint plaster featuring glazed ceramic tile dados, continuous five-foot way arcades, 18 operable louvered shutters, classical pilasters, and pitched terracotta roofs.",
+  "appearance_notes": "Row of three colourful Peranakan shophouses in ochre, dusty pink, and mint plaster featuring glazed ceramic tile dados, continuous five-foot way arcades, 18 operable louvered shutters, classical pilasters, and pitched terracotta roofs.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

@@ -1,0 +1,106 @@
+{
+  "site": {
+    "building_id": "esplanade",
+    "name": "Esplanade \u2013 Theatres on the Bay",
+    "district": "Marina Bay",
+    "address": "1 Esplanade Drive, Singapore 038981",
+    "lat": 1.2898,
+    "lon": 103.8558,
+    "footprint": [
+      [
+        -22.0,
+        -12.0
+      ],
+      [
+        22.0,
+        -12.0
+      ],
+      [
+        22.0,
+        12.0
+      ],
+      [
+        -22.0,
+        12.0
+      ]
+    ],
+    "osm_id": "way/97582570",
+    "building_type": "Marina Bay Icon",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:housenumber": "8",
+      "addr:postcode": "039802",
+      "addr:street": "Raffles Avenue",
+      "amenity": "theatre",
+      "building": "yes",
+      "building:colour": "#ad9585",
+      "building:levels": "4",
+      "building:material": "brick",
+      "height": "13",
+      "name": "Esplanade Theatres on the Bay",
+      "name:ko": "\uc5d0\uc2a4\ud50c\ub77c\ub124\uc774\ub4dc \uadf9\uc7a5",
+      "name:zh": "\u6ff1\u6d77\u85dd\u8853\u4e2d\u5fc3",
+      "roof:colour": "#ad9585",
+      "start_date": "2002",
+      "website": "https://www.esplanade.com/",
+      "wheelchair": "yes",
+      "wikidata": "Q559113",
+      "wikimedia_commons": "Category:Esplanade - Theatres on the Bay",
+      "wikipedia": "en:Esplanade \u2013 Theatres on the Bay"
+    }
+  },
+  "zones": [
+    {
+      "name": "main",
+      "polygon": [
+        [
+          -22.0,
+          -12.0
+        ],
+        [
+          22.0,
+          -12.0
+        ],
+        [
+          22.0,
+          12.0
+        ],
+        [
+          -22.0,
+          12.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 9.6,
+      "role": "podium",
+      "roof_shape": "dome",
+      "roof_height": 11.5,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.0,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 1,
+      "height": 4.6,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Twin iconic rounded geodesic theatre domes clad in faceted triangular aluminium sun-shading spikes over tinted blue glass shells and a waterfront foyer podium.",
+  "appearance_notes": "Twin iconic rounded geodesic theatre domes clad in faceted triangular aluminium sun-shading spikes over tinted blue glass shells and a waterfront foyer podium.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

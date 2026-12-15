@@ -1,0 +1,97 @@
+{
+  "site": {
+    "building_id": "raffles_hotel",
+    "name": "Raffles Hotel Singapore",
+    "district": "Civic District",
+    "address": "1 Beach Road, Singapore 189673",
+    "lat": 1.2949,
+    "lon": 103.8545,
+    "footprint": [
+      [
+        -18.0,
+        -9.0
+      ],
+      [
+        18.0,
+        -9.0
+      ],
+      [
+        18.0,
+        9.0
+      ],
+      [
+        -18.0,
+        9.0
+      ]
+    ],
+    "osm_id": "way/254815992",
+    "building_type": "Colonial Heritage",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "building": "yes",
+      "height": "14",
+      "source": "Bing",
+      "start_date": "1899"
+    }
+  },
+  "zones": [
+    {
+      "name": "main",
+      "polygon": [
+        [
+          -18.0,
+          -9.0
+        ],
+        [
+          18.0,
+          -9.0
+        ],
+        [
+          18.0,
+          9.0
+        ],
+        [
+          -18.0,
+          9.0
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 14.4,
+      "role": "main",
+      "roof_shape": "hipped",
+      "roof_height": 3.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 1,
+      "height": 5.2,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 1,
+      "height": 4.6,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 1,
+      "height": 4.6,
+      "zone": "main",
+      "z_start": null,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "Grand 3-storey Neo-Renaissance white colonial palace with cast-iron porte-coch\u00e8re, two-tier arched veranda colonnades with turned balusters, green louvered shutters, bracketed cornices, and pitched terracotta roofs.",
+  "appearance_notes": "Grand 3-storey Neo-Renaissance white colonial palace with cast-iron porte-coch\u00e8re, two-tier arched veranda colonnades with turned balusters, green louvered shutters, bracketed cornices, and pitched terracotta roofs.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}

@@ -1,0 +1,202 @@
+{
+  "site": {
+    "building_id": "ocbc_centre",
+    "name": "OCBC Centre",
+    "district": "Downtown Core",
+    "address": "65 Chulia Street, Singapore 049513",
+    "lat": 1.2852,
+    "lon": 103.8492,
+    "footprint": [
+      [
+        -16.0,
+        -7.5
+      ],
+      [
+        16.0,
+        -7.5
+      ],
+      [
+        16.0,
+        7.5
+      ],
+      [
+        -16.0,
+        7.5
+      ]
+    ],
+    "osm_id": "way/171999325",
+    "building_type": "CBD Tower",
+    "front_edge": 0,
+    "rotation_deg": 0.0,
+    "tags": {
+      "addr:city": "Singapore",
+      "addr:country": "SG",
+      "addr:housenumber": "65",
+      "addr:postcode": "049513",
+      "addr:street": "Chulia Street",
+      "amenity": "bank",
+      "branch": "Centre",
+      "brand": "OCBC Bank",
+      "brand:en": "OCBC Bank",
+      "brand:wikidata": "Q2042423",
+      "brand:zh": "\u534e\u4fa8\u94f6\u884c",
+      "building": "yes",
+      "height": "16",
+      "name": "OCBC Bank",
+      "name:en": "OCBC Bank",
+      "name:zh": "\u534e\u4fa8\u94f6\u884c",
+      "start_date": "1976",
+      "wheelchair": "yes",
+      "wikidata": "Q2790093",
+      "wikipedia": "en:OCBC Centre"
+    }
+  },
+  "zones": [
+    {
+      "name": "podium",
+      "polygon": [
+        [
+          -16.0,
+          -7.5
+        ],
+        [
+          16.0,
+          -7.5
+        ],
+        [
+          16.0,
+          7.5
+        ],
+        [
+          -16.0,
+          7.5
+        ]
+      ],
+      "z_min": 0.0,
+      "z_max": 7.6,
+      "role": "podium",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "block_1",
+      "polygon": [
+        [
+          -13.0,
+          -6.5
+        ],
+        [
+          13.0,
+          -6.5
+        ],
+        [
+          13.0,
+          6.5
+        ],
+        [
+          -13.0,
+          6.5
+        ]
+      ],
+      "z_min": 9.6,
+      "z_max": 22.8,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "block_2",
+      "polygon": [
+        [
+          -13.0,
+          -6.5
+        ],
+        [
+          13.0,
+          -6.5
+        ],
+        [
+          13.0,
+          6.5
+        ],
+        [
+          -13.0,
+          6.5
+        ]
+      ],
+      "z_min": 25.2,
+      "z_max": 38.4,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    },
+    {
+      "name": "block_3",
+      "polygon": [
+        [
+          -13.0,
+          -6.5
+        ],
+        [
+          13.0,
+          -6.5
+        ],
+        [
+          13.0,
+          6.5
+        ],
+        [
+          -13.0,
+          6.5
+        ]
+      ],
+      "z_min": 40.8,
+      "z_max": 54.0,
+      "role": "tower",
+      "roof_shape": "flat",
+      "roof_height": 0.0,
+      "surveyed": true
+    }
+  ],
+  "bands": [
+    {
+      "role": "base",
+      "count": 2,
+      "height": 3.8,
+      "zone": "podium",
+      "z_start": null,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 4,
+      "height": 3.3,
+      "zone": "block_1",
+      "z_start": 9.6,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "shaft",
+      "count": 4,
+      "height": 3.3,
+      "zone": "block_2",
+      "z_start": 25.2,
+      "wall_thickness": 0.28
+    },
+    {
+      "role": "crown",
+      "count": 4,
+      "height": 3.3,
+      "zone": "block_3",
+      "z_start": 40.8,
+      "wall_thickness": 0.28
+    }
+  ],
+  "evidence_summary": "I.M. Pei's 52-storey Brutalist 'Calculator Building' with twin semicircular concrete structural end-cores suspending three cantilevered office mega-blocks separated by recessed structural transfer sky-gaps.",
+  "appearance_notes": "I.M. Pei's 52-storey Brutalist 'Calculator Building' with twin semicircular concrete structural end-cores suspending three cantilevered office mega-blocks separated by recessed structural transfer sky-gaps.",
+  "source": "osm+onemap+gemini-4-neon-cli",
+  "revision_notes": []
+}
