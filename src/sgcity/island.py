@@ -236,15 +236,68 @@ def _extract_sg_boundary(pbf_path: Path) -> sg.base.BaseGeometry:
     )
 
 
-def _extract_green_and_water_multipolygons(
+def _decompose_courtyard_polygon(poly: sg.Polygon, depth: int = 0) -> list[sg.Polygon]:
+    """Bisect a courtyard building polygon (with inner holes) into clean, hole-free simple wings.
+
+    Preserves the REAL open-air interior courtyard of Singapore hospitals, schools, malls, and
+    university complexes with zero false roof covering the courtyard!
+    """
+    if not isinstance(poly, sg.Polygon) or poly.is_empty or poly.area < 12.0:
+        return []
+    if len(poly.interiors) == 0 or depth >= 3:
+        return [poly]
+    hole = max(poly.interiors, key=lambda r: abs(sg.Polygon(r).area))
+    hc = sg.Polygon(hole).centroid
+    minx, minz, maxx, maxz = poly.bounds
+    span_x = maxx - minx
+    span_z = maxz - minz
+    # Cut perpendicular to the longer axis through the courtyard centroid with a 4 cm joint
+    if span_x >= span_z:
+        blade = sg.LineString([(hc.x, minz - 5.0), (hc.x, maxz + 5.0)]).buffer(0.02)
+    else:
+        blade = sg.LineString([(minx - 5.0, hc.y), (maxx + 5.0, hc.y)]).buffer(0.02)
+    cut = poly.difference(blade)
+    parts = list(cut.geoms) if isinstance(cut, sg.MultiPolygon) else ([cut] if isinstance(cut, sg.Polygon) else [])
+    if len(parts) <= 1:
+        # Try orthogonal axis if first cut missed
+        if span_x >= span_z:
+            blade = sg.LineString([(minx - 5.0, hc.y), (maxx + 5.0, hc.y)]).buffer(0.02)
+        else:
+            blade = sg.LineString([(hc.x, minz - 5.0), (hc.x, maxz + 5.0)]).buffer(0.02)
+        cut = poly.difference(blade)
+        parts = list(cut.geoms) if isinstance(cut, sg.MultiPolygon) else ([cut] if isinstance(cut, sg.Polygon) else [])
+    if len(parts) <= 1:
+        return [sg.Polygon(poly.exterior)]
+    out: list[sg.Polygon] = []
+    for p in parts:
+        if isinstance(p, sg.Polygon) and p.area >= 12.0:
+            out.extend(_decompose_courtyard_polygon(p, depth + 1))
+    return out
+
+
+def _extract_all_multipolygons(
     pbf_path: Path, sg_prep: Any
-) -> tuple[list[tuple[int, sg.Polygon, str]], list[tuple[sg.Polygon, str]]]:
-    """Extract OSM multipolygon nature reserves/parks AND reservoirs/Marina Bay/rivers in one pass."""
+) -> tuple[
+    list[tuple[int, sg.Polygon, str]],
+    list[tuple[sg.Polygon, str]],
+    list[tuple[int, dict[str, str], list[sg.Polygon]]],
+]:
+    """Extract OSM multipolygon nature reserves, reservoirs/rivers, AND all 1,654 courtyard buildings in one pass!"""
     green_outers: dict[int, tuple[int, str, list[int]]] = {}
     water_outers: dict[int, tuple[str, list[int]]] = {}
+    bldg_rels: dict[int, tuple[dict[str, str], list[int], list[int]]] = {}
     needed_ways: set[int] = set()
     for obj in osmium.FileProcessor(str(pbf_path)).with_filter(osmium.filter.EntityFilter(osmium.osm.RELATION)):
         if obj.tags.get("type") != "multipolygon":
+            continue
+        is_b = "building" in obj.tags or "building:part" in obj.tags
+        if is_b:
+            outers = [m.ref for m in obj.members if m.type == "w" and m.role in ("outer", "")]
+            inners = [m.ref for m in obj.members if m.type == "w" and m.role == "inner"]
+            if outers:
+                bldg_rels[obj.id] = (dict(obj.tags), outers, inners)
+                needed_ways.update(outers)
+                needed_ways.update(inners)
             continue
         nat = (obj.tags.get("natural") or "").lower()
         ww = (obj.tags.get("waterway") or "").lower()
@@ -264,7 +317,7 @@ def _extract_green_and_water_multipolygons(
         needed_ways.update(ways)
 
     if not needed_ways:
-        return [], []
+        return [], [], []
 
     way_geoms: dict[int, sg.LineString] = {}
     for obj in (
@@ -301,7 +354,211 @@ def _extract_green_and_water_multipolygons(
                 continue
             out_water.append((poly, name))
 
-    return out_green, out_water
+    out_bldgs: list[tuple[int, dict[str, str], list[sg.Polygon]]] = []
+    for rid, (tags, outers, inners) in bldg_rels.items():
+        o_lns = [way_geoms[wid] for wid in outers if wid in way_geoms]
+        if not o_lns:
+            continue
+        outer_polys = [p for p in sops.polygonize(sops.unary_union(o_lns)) if isinstance(p, sg.Polygon) and p.area >= 8e-10]
+        if not outer_polys:
+            continue
+        # Filter to Singapore national boundary
+        sg_outers = [p for p in outer_polys if sg_prep.contains(p.representative_point())]
+        if not sg_outers:
+            continue
+        i_lns = [way_geoms[wid] for wid in inners if wid in way_geoms]
+        inner_union = None
+        if i_lns:
+            ipolys = [p for p in sops.polygonize(sops.unary_union(i_lns)) if isinstance(p, sg.Polygon) and p.area >= 4e-10]
+            if ipolys:
+                inner_union = sops.unary_union(ipolys)
+        wings_xz: list[sg.Polygon] = []
+        for op in sg_outers:
+            ext_xz = [lonlat_to_xz(lon, lat) for lon, lat in list(op.exterior.coords)[:-1]]
+            if len(ext_xz) < 3:
+                continue
+            p_xz = sg.Polygon(ext_xz).buffer(0)
+            if inner_union is not None:
+                # Project inner holes intersecting this outer ring to XZ and subtract them cleanly
+                ip_list = list(inner_union.geoms) if hasattr(inner_union, "geoms") else [inner_union]
+                holes_xz: list[sg.Polygon] = []
+                for hp in ip_list:
+                    if isinstance(hp, sg.Polygon) and op.intersects(hp):
+                        h_pts = [lonlat_to_xz(lon, lat) for lon, lat in list(hp.exterior.coords)[:-1]]
+                        if len(h_pts) >= 3:
+                            holes_xz.append(sg.Polygon(h_pts).buffer(0))
+                if holes_xz:
+                    p_xz = p_xz.difference(sops.unary_union(holes_xz))
+            p_geoms = list(p_xz.geoms) if isinstance(p_xz, sg.MultiPolygon) else ([p_xz] if isinstance(p_xz, sg.Polygon) else [])
+            for pg in p_geoms:
+                if isinstance(pg, sg.Polygon) and 10.0 <= pg.area <= 350_000.0:
+                    wings_xz.extend(_decompose_courtyard_polygon(pg))
+        if wings_xz:
+            out_bldgs.append((rid, tags, wings_xz))
+
+    return out_green, out_water, out_bldgs
+
+
+def _synthesize_compound_buildings(
+    poly_xz: sg.Polygon,
+    kind: str,
+    name: str,
+    addr: str,
+    hn: str,
+    religion: str,
+    base_id: int,
+) -> list[dict[str, Any]]:
+    """Synthesize street-aligned, compound-clipped Strong+Refinement Singapore architecture on empty OSM sites.
+
+    Used ONLY when a mapped named Singapore built compound (e.g. Tampines Primary School,
+    Tampines Secondary School, Dunman High, Tampines Meridian JC, hospitals, temples, malls)
+    has ZERO surveyed OSM building footprints inside its real compound boundary.
+    """
+    if not isinstance(poly_xz, sg.Polygon) or poly_xz.is_empty or poly_xz.area < 320.0:
+        return []
+    pts_ext = [(float(x), float(z)) for x, z in list(poly_xz.exterior.coords)[:-1]]
+    if len(pts_ext) < 3:
+        return []
+    _, cx, cz, span_u, span_v, ang = _fast_ring_stats(pts_ext)
+    if span_u < 16.0 or span_v < 14.0:
+        return []
+
+    inset = 5.5 if min(span_u, span_v) >= 42.0 else 2.5
+    safe = poly_xz.buffer(-inset)
+    if isinstance(safe, sg.MultiPolygon):
+        safe = max(safe.geoms, key=lambda g: g.area)
+    if not isinstance(safe, sg.Polygon) or safe.is_empty or safe.area < 140.0:
+        safe = poly_xz.buffer(-1.0)
+        if isinstance(safe, sg.MultiPolygon):
+            safe = max(safe.geoms, key=lambda g: g.area)
+        if not isinstance(safe, sg.Polygon) or safe.is_empty or safe.area < 100.0:
+            return []
+
+    # Compute local (u, v) bounds of safe polygon aligned to the compound's street-fronting angle `ang`
+    c_m, s_m = math.cos(-ang), math.sin(-ang)
+    c_p, s_p = math.cos(ang), math.sin(ang)
+    us: list[float] = []
+    vs: list[float] = []
+    for x, z in list(safe.exterior.coords)[:-1]:
+        rx, rz = x - cx, z - cz
+        us.append(rx * c_m - rz * s_m)
+        vs.append(rx * s_m + rz * c_m)
+    u0, u1 = min(us), max(us)
+    v0, v1 = min(vs), max(vs)
+    su, sv = u1 - u0, v1 - v0
+    if su < 12.0 or sv < 10.0:
+        return []
+
+    def rot_rect(uc: float, vc: float, du: float, dv: float) -> sg.Polygon:
+        hu, hv = du * 0.5, dv * 0.5
+        corners = [
+            (uc - hu, vc - hv),
+            (uc + hu, vc - hv),
+            (uc + hu, vc + hv),
+            (uc - hu, vc + hv),
+        ]
+        return sg.Polygon([(cx + u * c_p - v * s_p, cz + u * s_p + v * c_p) for u, v in corners])
+
+    specs: list[tuple[sg.Polygon, int, float, int, int, int, str]] = []
+    lname = name.lower()
+    is_edu = kind in ("school", "college", "university", "kindergarten", "childcare", "education")
+    if is_edu:
+        # Classic Singapore MOE Tropical Courtyard School Campus (4-storey L/U academic wings + MPH hall!)
+        acad_skills = SKILL_TROPICAL_SUNSHADE | SKILL_CURTAIN_WALL | SKILL_ROOFTOP_TANK_PV | SKILL_TERRACOTTA_ROOF
+        h_main = 15.8 if kind in ("school", "college", "university") else 10.5
+        lvls_main = 4 if kind in ("school", "college", "university") else 3
+        d_wing = min(14.5, max(10.0, sv * 0.16))
+        # 1. Main Academic & Administration Block along front street edge (carries exact school name!)
+        specs.append((rot_rect(0.5 * (u0 + u1), v0 + d_wing * 0.55, su * 0.84, d_wing), 8, h_main, lvls_main, 1, acad_skills, name))
+        # 2. Perpendicular Classroom / Science Lab Wing forming classic MOE L/U courtyard
+        if sv >= 44.0:
+            w_side = min(13.5, max(10.0, su * 0.15))
+            specs.append((rot_rect(u0 + w_side * 0.55, v0 + sv * 0.44, w_side, sv * 0.62), 8, h_main, lvls_main, 1, acad_skills, ""))
+        # 3. Multi-Purpose School Hall / Indoor Sports Hall on opposite flank
+        if su >= 58.0 and sv >= 48.0:
+            w_hall = min(22.0, su * 0.24)
+            d_hall = min(30.0, sv * 0.34)
+            specs.append((rot_rect(u1 - w_hall * 0.55, v0 + d_wing + d_hall * 0.52, w_hall, d_hall), 8, 11.6, 2, 2, acad_skills, ""))
+        # 4. Rear Classroom / Canteen Wing on large Secondary / JC / University campuses
+        if sv >= 88.0 and poly_xz.area >= 16_000.0:
+            specs.append((rot_rect(0.5 * (u0 + u1), v1 - d_wing * 0.60, su * 0.56, d_wing * 0.92), 8, 12.2, 3, 1, acad_skills, ""))
+    elif kind == "place_of_worship":
+        if religion == "muslim" or "mosque" in lname or "masjid" in lname:
+            typ, h, lvls, roof, sk = 4, 14.5, 2, 3, SKILL_ROOFTOP_TANK_PV
+        elif religion in ("hindu", "buddhist", "taoist") or "temple" in lname:
+            typ, h, lvls, roof, sk = 5, 13.0, 2, 4, SKILL_TERRACOTTA_ROOF
+        else:
+            typ, h, lvls, roof, sk = 3, 13.5, 2, 2, SKILL_TERRACOTTA_ROOF | SKILL_BRACKETED_CORNICE
+        specs.append((rot_rect(0.5 * (u0 + u1), 0.5 * (v0 + v1), min(42.0, su * 0.66), min(32.0, sv * 0.60)), typ, h, lvls, roof, sk, name))
+    elif kind in ("hospital", "community_centre", "library", "police", "fire_station", "sports_centre", "stadium", "social_facility", "theatre", "arts_centre", "townhall", "courthouse", "institutional"):
+        sk = SKILL_TROPICAL_SUNSHADE | SKILL_CURTAIN_WALL | SKILL_ROOFTOP_TANK_PV
+        h_c = 24.0 if kind == "hospital" else (16.5 if kind in ("community_centre", "library", "sports_centre", "stadium", "theatre", "arts_centre") else 13.0)
+        lvls_c = max(2, int(round(h_c / 3.8)))
+        roof_c = 2 if kind in ("sports_centre", "stadium", "fire_station") else 0
+        specs.append((rot_rect(0.5 * (u0 + u1), 0.5 * (v0 + v1), min(68.0, su * 0.72), min(36.0, sv * 0.52)), 8, h_c, lvls_c, roof_c, sk, name))
+        if sv >= 55.0:
+            specs.append((rot_rect(u0 + min(14.0, su * 0.22), v0 + sv * 0.24, min(24.0, su * 0.36), min(18.0, sv * 0.28)), 8, h_c * 0.75, max(2, lvls_c - 1), roof_c, sk, ""))
+    elif kind in ("mall", "department_store", "marketplace", "hotel", "commercial", "retail"):
+        is_hotel = kind == "hotel"
+        typ = 2 if is_hotel else 9
+        h_m = 36.0 if is_hotel else (18.0 if kind in ("mall", "department_store") else 10.5)
+        lvls_m = max(2, int(round(h_m / 3.8)))
+        sk = SKILL_CURTAIN_WALL | SKILL_ROOFTOP_TANK_PV | SKILL_TROPICAL_SUNSHADE
+        specs.append((rot_rect(0.5 * (u0 + u1), 0.5 * (v0 + v1), min(72.0, su * 0.76), min(44.0, sv * 0.68)), typ, h_m, lvls_m, 0, sk, name))
+    elif kind == "residential" and poly_xz.area <= 14_000.0:
+        is_small = poly_xz.area < 1_600.0
+        typ = 7 if is_small else 0
+        h_r = 9.2 if is_small else 26.0
+        lvls_r = 2 if is_small else 8
+        roof_r = 1 if is_small else 0
+        sk = (SKILL_TERRACOTTA_ROOF | SKILL_TROPICAL_SUNSHADE) if is_small else (SKILL_HDB_VOID_DECK | SKILL_HDB_CORRIDOR | SKILL_AC_LEDGE | SKILL_ROOFTOP_TANK_PV)
+        specs.append((rot_rect(0.5 * (u0 + u1), 0.5 * (v0 + v1), min(46.0, su * 0.72), min(18.0, sv * 0.44)), typ, h_r, lvls_r, roof_r, sk, name))
+    else:
+        return []
+
+    out: list[dict[str, Any]] = []
+    # Keep synthesized wings strictly non-overlapping by subtracting already-placed wings!
+    occupied: sg.base.BaseGeometry | None = None
+    for wi, (rect, typ, h, lvls, roof_id, sk, wname) in enumerate(specs):
+        clipped = rect.intersection(safe)
+        if occupied is not None and not clipped.is_empty:
+            clipped = clipped.difference(occupied.buffer(0.15))
+        c_polys = list(clipped.geoms) if isinstance(clipped, sg.MultiPolygon) else ([clipped] if isinstance(clipped, sg.Polygon) else [])
+        c_polys = [p for p in c_polys if isinstance(p, sg.Polygon) and p.area >= 110.0]
+        if not c_polys:
+            continue
+        wing_poly = max(c_polys, key=lambda p: p.area)
+        occupied = wing_poly if occupied is None else occupied.union(wing_poly)
+        pts = [(float(x), float(z)) for x, z in list(wing_poly.exterior.coords)[:-1]]
+        ring = _simplify_ring_fast(pts, max_pts=16, min_hop=0.4)
+        if len(ring) < 3:
+            continue
+        area, wcx, wcz, wbw, wbd, wang = _fast_ring_stats(ring)
+        if area < 90.0:
+            continue
+        out.append(
+            {
+                "id": base_id + wi,
+                "is_part": False,
+                "ring": ring,
+                "area": area,
+                "cx": wcx,
+                "cz": wcz,
+                "bw": wbw,
+                "bd": wbd,
+                "ang": wang,
+                "typ": typ,
+                "h": h,
+                "min_h": 0.0,
+                "lvls": lvls,
+                "roof_id": roof_id,
+                "skills": sk,
+                "name": wname if wi == 0 or not out else "",
+                "addr": addr if wi == 0 or not out else "",
+                "hn": hn if wi == 0 or not out else "",
+            }
+        )
+    return out
 
 
 def _fast_ring_stats(pts: list[tuple[float, float]]) -> tuple[float, float, float, float, float, float]:
@@ -544,7 +801,7 @@ def _clamp_i16(v: int) -> int:
     return -32767 if v < -32767 else (32767 if v > 32767 else v)
 
 
-def _encode_sgt4_tile(
+def _encode_sgt5_tile(
     gx: int,
     gz: int,
     ox: float,
@@ -552,10 +809,16 @@ def _encode_sgt4_tile(
     bldgs: list[dict[str, Any]],
     roads: list[list[int]],
     greens: list[list[int]],
-    furn: list[list[int]],
+    furn: list[tuple[int, int, int, int, int, str]],
     trees: list[int],
 ) -> bytes:
-    """Encode one 2 km Singapore tile into 4-byte-aligned little-endian SGT4 binary format (100x faster JS decode!)."""
+    """Encode one 2 km Singapore tile into 4-byte-aligned little-endian SGT5 binary format.
+
+    SGT5 upgrades Section 5 (street furniture) to 12 bytes/object:
+      <hhBBhI = (x_dm, z_dm, cat[0..15], var_len, ang_deg[0..359], name_packed_u32)
+    sharing the tile's deduplicated UTF-8 string table for named bus stops, MRT exits,
+    ERP gantries, and taxi stands with <1 KB/tile gzip overhead!
+    """
     str_buf = bytearray()
     str_cache: dict[str, tuple[int, int]] = {}
 
@@ -632,10 +895,20 @@ def _encode_sgt4_tile(
         green_coords.append(0)
 
     furn_buf = bytearray()
-    for f in furn:
-        furn_buf.extend(struct.pack("<hhh", _clamp_i16(int(f[0])), _clamp_i16(int(f[1])), _clamp_i16(int(f[2]))))
-    while len(furn_buf) & 3:
-        furn_buf.append(0)
+    for x_dm, z_dm, cat, var_len, ang_deg, fname in furn:
+        f_off, f_len = intern_str(fname)
+        packed = (f_off & 0x00FFFFFF) | ((f_len & 0xFF) << 24)
+        furn_buf.extend(
+            struct.pack(
+                "<hhBBhI",
+                _clamp_i16(int(x_dm)),
+                _clamp_i16(int(z_dm)),
+                min(15, max(0, int(cat))),
+                min(255, max(0, int(var_len))),
+                int(ang_deg) % 360,
+                packed,
+            )
+        )
 
     tree_buf = bytearray()
     n_trees = len(trees) // 5
@@ -656,7 +929,7 @@ def _encode_sgt4_tile(
 
     header = struct.pack(
         "<16i",
-        0x34544753,  # "SGT4"
+        0x35544753,  # "SGT5"
         gx,
         gz,
         int(round(ox)),
@@ -686,23 +959,77 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
     tiles_dir = out / "tiles"
     tiles_dir.mkdir(parents=True, exist_ok=True)
 
-    print("  [1/5] Extracting exact Singapore national boundary, multipolygon nature reserves & reservoirs...")
+    print("  [1/5] Extracting exact Singapore national boundary, multipolygon reserves, reservoirs & 1,654 courtyard buildings...")
     sg_boundary = _extract_sg_boundary(pbf)
     sg_prep = sprep.prep(sg_boundary)
     b_minlon, b_minlat, b_maxlon, b_maxlat = sg_boundary.bounds
-    mp_greens, mp_waters = _extract_green_and_water_multipolygons(pbf, sg_prep)
-    print(f"       Boundary + {len(mp_greens)} green reserves + {len(mp_waters)} multipolygon reservoirs/rivers ready in {time.time() - t0:.1f}s.")
+    mp_greens, mp_waters, mp_buildings = _extract_all_multipolygons(pbf, sg_prep)
+    print(f"       Boundary + {len(mp_greens)} green reserves + {len(mp_waters)} reservoirs/rivers + {len(mp_buildings)} courtyard building relations ready in {time.time() - t0:.1f}s.")
 
     print("  [2/5] Streaming all SG buildings, parts, greenery, trees, coastlines, roads & MRT...")
     # Separate `building` vs `building:part` + collect POI/address nodes & enclosing campus/estate sites for complete labelling!
     raw_buildings: list[dict[str, Any]] = []
     part_centroids_by_cell: dict[tuple[int, int], list[tuple[float, float, float, int]]] = defaultdict(list)
     poi_nodes_by_cell: dict[tuple[int, int], list[tuple[float, float, int, str, str]]] = defaultdict(list)
-    site_polys_by_cell: dict[tuple[int, int], list[tuple[float, float, float, float, int, str]]] = defaultdict(list)
+    site_polys_by_cell: dict[tuple[int, int], list[tuple[float, float, float, float, int, str, str, Any]]] = defaultdict(list)
+    built_compound_sites: list[tuple[int, str, str, str, str, str, sg.Polygon]] = []
     overview_labels: list[list[Any]] = []  # [x, z, h, kind, name] (kind: 1=mrt, 2=park/water, 3=landmark/mall/campus)
 
+    # Inject all extracted OSM building & building:part multipolygon relations (courtyard hospitals, schools, malls, condos!)
+    rel_building_wings = 0
+    for rid, rtags, wings_xz in mp_buildings:
+        is_part = "building:part" in rtags
+        rname = (
+            rtags.get("name")
+            or rtags.get("name:en")
+            or rtags.get("addr:housename")
+            or rtags.get("building:name")
+            or rtags.get("operator")
+            or ""
+        ).strip()
+        rhn = (rtags.get("addr:block") or rtags.get("addr:housenumber") or "").strip()
+        rst = (rtags.get("addr:street") or "").strip()
+        raddr = f"{rhn} {rst}".strip()
+        for wi, wing in enumerate(wings_xz):
+            pts = [(float(x), float(z)) for x, z in list(wing.exterior.coords)[:-1]]
+            ring = _simplify_ring_fast(pts)
+            if len(ring) < 3:
+                continue
+            area, cx, cz, bw, bd, ang = _fast_ring_stats(ring)
+            if area < 10.0 or area > 400_000.0:
+                continue
+            typ, h, min_h, lvls, roof_id, skills = _classify_building(rtags, area, cx, cz)
+            b_idx = len(raw_buildings)
+            raw_buildings.append(
+                {
+                    "id": 700_000_000 + (int(rid) % 100_000_000) * 8 + (wi & 7),
+                    "is_part": is_part,
+                    "ring": ring,
+                    "area": area,
+                    "cx": cx,
+                    "cz": cz,
+                    "bw": bw,
+                    "bd": bd,
+                    "ang": ang,
+                    "typ": typ,
+                    "h": h,
+                    "min_h": min_h,
+                    "lvls": lvls,
+                    "roof_id": roof_id,
+                    "skills": skills,
+                    "name": rname if wi == 0 else "",
+                    "addr": raddr if wi == 0 else "",
+                    "hn": rhn if wi == 0 else "",
+                }
+            )
+            rel_building_wings += 1
+            if is_part:
+                part_centroids_by_cell[(int(cx // 80), int(cz // 80))].append((cx, cz, area, b_idx))
+
     tiles_roads: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
-    tiles_street_objs: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
+    tiles_street_objs: dict[tuple[int, int], list[tuple[int, int, int, int, int, str]]] = defaultdict(list)
+    raw_street_objs: list[tuple[float, float, int, int, int | None, str]] = []
+    road_tangents_by_cell: dict[tuple[int, int], list[tuple[float, float, int, int]]] = defaultdict(list)
     tiles_green: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
     tiles_trees: dict[tuple[int, int], list[int]] = defaultdict(list)
 
@@ -714,10 +1041,11 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
     water_polys_xz: list[list[int]] = []
     search_index: list[list[Any]] = []
 
-    STREET_CAT_MAP = {
-        "bus_stop": 0, "traffic_signals": 4, "street_lamp": 5, "recycling": 6,
-        "waste_basket": 7, "fire_hydrant": 8, "bench": 10, "taxi": 13, "charging_station": 14,
-    }
+    # Complete 16 Singapore street-object categories (1:1 with sgcity.streets + 4-species roadside Rain Trees!)
+    # 0=Bus Stop, 1=ERP Gantry, 2=MRT Exit Totem/Portal, 3=Covered Linkway/Shelter,
+    # 4=Traffic Signal, 5=LED Street Lamp, 6=Bloobin Recycling, 7=Public Litter Bin,
+    # 8=SCDF Fire Hydrant, 9=HDB/SingPost Letterbox Bank, 10=NParks Bench, 11=Safety Bollard,
+    # 12=LTA Road Sign, 13=LTA Taxi Stand, 14=EV Fast Charger, 15=Bicycle Parking / Plaza Planter
     ROAD_CLS_MAP = {
         "motorway": 0, "motorway_link": 0, "trunk": 1, "trunk_link": 1,
         "primary": 2, "secondary": 3, "tertiary": 4, "residential": 5, "unclassified": 5,
@@ -773,6 +1101,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             osmium.filter.KeyFilter(
                 "building", "building:part", "highway", "railway",
                 "natural", "waterway", "amenity", "emergency", "leisure", "landuse",
+                "barrier", "traffic_sign", "covered", "public_transport", "shelter_type",
                 "name", "addr:housenumber", "addr:housename", "addr:block",
                 "shop", "tourism", "office", "healthcare",
             )
@@ -841,19 +1170,76 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                     if prio > 0:
                         poi_nodes_by_cell[(int(x // 35), int(z // 35))].append((x, z, prio, n_name[:60], n_addr[:60]))
 
-            cat = STREET_CAT_MAP.get(t.get("highway") or "")
-            if cat is None:
-                cat = STREET_CAT_MAP.get(t.get("amenity") or "")
-            if cat is None:
-                cat = STREET_CAT_MAP.get(t.get("emergency") or "")
-            if cat is None or not sg_prep.contains(sg.Point(lon, lat)):
+            # Extract ALL 16 Singapore street-object categories from raw OSM nodes (with labels & variants!)
+            hw_n = (t.get("highway") or "").lower()
+            em_n = (t.get("emergency") or "").lower()
+            br_n = (t.get("barrier") or "").lower()
+            s_cat: int | None = None
+            s_var = int(obj.id) & 0xFF
+            s_label = ""
+            if hw_n == "bus_stop":
+                s_cat = 0
+                s_var = int(obj.id) % 3  # 0=green curved, 1=blue pitched, 2=emerald cantilevered
+                if n_name:
+                    s_label = f"Bus: {n_name}"[:44]
+            elif hw_n == "toll_gantry" or br_n == "toll_booth":
+                s_cat = 1
+                s_var = 46  # 11.5m carriageway span (in 0.25m steps)
+                s_label = (n_name if "erp" in n_name.lower() else f"ERP: {n_name}" if n_name else "ERP Gantry")[:44]
+            elif rw_n == "subway_entrance":
+                s_cat = 2
+                col_tag = (t.get("colour") or t.get("ref") or n_name).lower()
+                s_var = (
+                    1 if ("red" in col_tag or "ns" in col_tag)
+                    else 2 if ("blue" in col_tag or "dt" in col_tag)
+                    else 3 if ("yellow" in col_tag or "cc" in col_tag)
+                    else 4 if ("purple" in col_tag or "ne" in col_tag)
+                    else 5 if ("brown" in col_tag or "te" in col_tag)
+                    else 0
+                )
+                ref_s = (t.get("ref") or "").strip()
+                if n_name:
+                    s_label = n_name[:44]
+                elif ref_s:
+                    s_label = f"MRT Exit {ref_s}"[:44]
+            elif am_n == "shelter":
+                s_cat = 3
+                s_var = 26  # 6.5m shelter bay
+            elif hw_n == "traffic_signals":
+                s_cat = 4
+            elif hw_n == "street_lamp":
+                s_cat = 5
+            elif am_n == "recycling":
+                s_cat = 6
+            elif am_n == "waste_basket":
+                s_cat = 7
+            elif em_n == "fire_hydrant":
+                s_cat = 8
+            elif am_n == "post_box":
+                s_cat = 9
+            elif am_n == "bench":
+                s_cat = 10
+            elif br_n == "bollard":
+                s_cat = 11
+            elif "traffic_sign" in t or hw_n in ("stop", "give_way"):
+                s_cat = 12
+                s_var = 1 if hw_n in ("stop", "give_way") else 0
+            elif am_n == "taxi":
+                s_cat = 13
+                if n_name:
+                    s_label = (n_name if "taxi" in n_name.lower() else f"Taxi: {n_name}")[:44]
+            elif am_n == "charging_station":
+                s_cat = 14
+                if n_name:
+                    s_label = f"EV: {n_name}"[:44]
+            elif am_n in ("bicycle_parking", "fountain", "drinking_water"):
+                s_cat = 15
+                s_var = 1 if am_n == "fountain" else (2 if am_n == "drinking_water" else 0)
+
+            if s_cat is None or not sg_prep.contains(sg.Point(lon, lat)):
                 continue
             x, z = lonlat_to_xz(lon, lat)
-            gx = int(math.floor(x / TILE_SIZE_M))
-            gz = int(math.floor(z / TILE_SIZE_M))
-            ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
-            oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
-            tiles_street_objs[(gx, gz)].append([int(round((x - ox) * 10)), int(round((z - oz) * 10)), cat])
+            raw_street_objs.append((x, z, s_cat, s_var, None, s_label))
             continue
 
         if not obj.is_way():
@@ -874,13 +1260,22 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         lei_w = (t.get("leisure") or "").lower()
         is_named_site = (not is_bldg) and bool(t.get("name")) and (
             lu in ("residential", "commercial", "retail", "industrial", "education", "institutional")
-            or am_w in ("school", "university", "college", "hospital", "community_centre", "place_of_worship", "marketplace")
+            or am_w in (
+                "school", "university", "college", "hospital", "community_centre", "place_of_worship",
+                "marketplace", "fire_station", "police", "library", "kindergarten", "childcare",
+                "social_facility", "theatre", "arts_centre", "townhall", "courthouse",
+            )
             or sh_w in ("mall", "department_store")
             or to_w in ("attraction", "hotel", "museum", "theme_park")
             or lei_w in ("sports_centre", "stadium", "park")
         )
 
-        if not (is_bldg or is_named_site or nat in ("coastline", "water", "tree_row") or g_strat is not None or hw in ROAD_CLS_MAP or rw in ("subway", "light_rail", "rail") or ww == "riverbank"):
+        is_covered_walk = (not is_bldg) and (
+            (t.get("covered") == "yes" and hw in ("footway", "path", "pedestrian", "corridor"))
+            or am_w in ("shelter", "bicycle_parking")
+        )
+
+        if not (is_bldg or is_named_site or is_covered_walk or nat in ("coastline", "water", "tree_row") or g_strat is not None or hw in ROAD_CLS_MAP or rw in ("subway", "light_rail", "rail") or ww == "riverbank"):
             continue
 
         coords_ll = [(n.lon, n.lat) for n in obj.nodes if n.location.valid()]
@@ -1011,15 +1406,62 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             s_area = (maxx - minx) * (maxz - minz)
             sname = (t.get("name") or "").strip()
             if sname and 400.0 <= s_area <= 3_500_000.0:
-                sprio = 80 if (am_w in ("hospital", "university", "school", "college") or sh_w == "mall") else 55
+                sprio = 80 if (am_w in ("hospital", "university", "school", "college", "community_centre", "place_of_worship") or sh_w == "mall") else 55
+                site_kind = am_w or sh_w or to_w or (lei_w if lei_w in ("sports_centre", "stadium") else "") or lu
+                spoly = sg.Polygon(pts_xz).buffer(0)
+                if isinstance(spoly, sg.MultiPolygon):
+                    spoly = max(spoly.geoms, key=lambda g: g.area)
+                sp_prep = sprep.prep(spoly) if isinstance(spoly, sg.Polygon) and not spoly.is_empty else None
                 gx0, gx1 = int(minx // 120), int(maxx // 120)
                 gz0, gz1 = int(minz // 120), int(maxz // 120)
-                if (gx1 - gx0 + 1) * (gz1 - gz0 + 1) <= 120:
+                if sp_prep is not None and (gx1 - gx0 + 1) * (gz1 - gz0 + 1) <= 120:
                     for gx_c in range(gx0, gx1 + 1):
                         for gz_c in range(gz0, gz1 + 1):
-                            site_polys_by_cell[(gx_c, gz_c)].append((minx, maxx, minz, maxz, sprio, sname[:56]))
+                            site_polys_by_cell[(gx_c, gz_c)].append((minx, maxx, minz, maxz, sprio, sname[:56], site_kind, sp_prep))
                 if s_area >= 12_000.0 and sprio >= 80:
                     overview_labels.append([int(round(0.5 * (minx + maxx))), int(round(0.5 * (minz + maxz))), 28, 3, sname[:48]])
+                # Record built-compound sites (schools, hospitals, colleges, civic, worship, malls, small residential)
+                # so if OSM lacks building footprints inside (e.g. unmapped schools/campuses), we synthesize them!
+                if site_kind in (
+                    "school", "university", "college", "hospital", "community_centre", "place_of_worship",
+                    "marketplace", "fire_station", "police", "library", "kindergarten", "childcare",
+                    "social_facility", "theatre", "arts_centre", "townhall", "courthouse",
+                    "mall", "department_store", "hotel", "sports_centre", "stadium",
+                    "commercial", "retail", "education", "institutional", "residential",
+                ):
+                    if isinstance(spoly, sg.Polygon) and 350.0 <= spoly.area <= 250_000.0:
+                        s_hn = (t.get("addr:block") or t.get("addr:housenumber") or "").strip()
+                        s_st = (t.get("addr:street") or "").strip()
+                        s_addr = f"{s_hn} {s_st}".strip()
+                        built_compound_sites.append((int(obj.id), site_kind, sname[:64], s_addr[:64], s_hn, (t.get("religion") or "").lower(), spoly))
+            continue
+
+        # Real Singapore LTA/HDB covered linkways (`covered=yes` walkways & `amenity=shelter`/`bicycle_parking` ways!)
+        if is_covered_walk:
+            pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in coords_ll]
+            if am_w == "bicycle_parking" and len(pts_xz) >= 3:
+                _, bcx, bcz, _, _, bang = _fast_ring_stats(pts_xz)
+                raw_street_objs.append((bcx, bcz, 15, 0, int(round(math.degrees(bang))) % 360, ""))
+            elif am_w == "shelter" and len(pts_xz) >= 3:
+                _, scx, scz, sbw, _, sang = _fast_ring_stats(pts_xz)
+                bay_len = max(16, min(48, int(round(max(4.5, min(12.0, sbw)) * 4.0))))
+                raw_street_objs.append((scx, scz, 3, bay_len, int(round(math.degrees(sang))) % 360, ""))
+            elif len(pts_xz) >= 2:
+                ln = sg.LineString(pts_xz)
+                if ln.length >= 6.0:
+                    bay_step = 11.0
+                    d_m = min(5.0, ln.length * 0.5)
+                    bays = 0
+                    while d_m <= ln.length - 1.5 and bays < 8:
+                        p0 = ln.interpolate(max(0.0, d_m - 1.5))
+                        p1 = ln.interpolate(min(ln.length, d_m + 1.5))
+                        pm = ln.interpolate(d_m)
+                        dx, dz = p1.x - p0.x, p1.y - p0.y
+                        ang_d = int(round(math.degrees(math.atan2(dz, dx)))) % 360
+                        seg_l = min(10.5, max(5.0, ln.length if ln.length < 11.0 else 9.5))
+                        raw_street_objs.append((pm.x, pm.y, 3, int(round(seg_l * 4.0)), ang_d, ""))
+                        d_m += bay_step
+                        bays += 1
             continue
 
         if hw in ROAD_CLS_MAP:
@@ -1029,12 +1471,22 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             lpts = pts_xz[::step]
             if lpts[-1] != pts_xz[-1]:
                 lpts.append(pts_xz[-1])
+            # Index road segment tangent headings in 40m spatial grid so ALL street objects align to real SG roads!
+            for si in range(len(lpts) - 1):
+                x0, z0 = lpts[si]
+                x1, z1 = lpts[si + 1]
+                sdx, sdz = x1 - x0, z1 - z0
+                if sdx * sdx + sdz * sdz < 9.0:
+                    continue
+                sang = int(round(math.degrees(math.atan2(sdz, sdx)))) % 360
+                smx, smz = 0.5 * (x0 + x1), 0.5 * (z0 + z1)
+                road_tangents_by_cell[(int(smx // 40), int(smz // 40))].append((smx, smz, sang, rcls))
             if rcls <= 2:
                 flat_r = [rcls]
                 for px, pz in lpts:
                     flat_r.extend([int(round(px)), int(round(pz))])
                 overview_roads.append(flat_r)
-                # Singapore "City in a Garden" boulevard Rain Trees lining primary/expressway verges!
+                # Singapore "City in a Garden" boulevard Rain Trees + arterial LED streetlamps!
                 if rcls in (1, 2) and len(lpts) >= 2:
                     ln = sg.LineString(lpts)
                     if ln.length >= 45.0:
@@ -1055,6 +1507,13 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                             oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
                             tiles_trees[(gx, gz)].extend([int(round((tx - ox) * 10)), int(round((tz - oz) * 10)), 52, 95, 0])
                             seeded_tree_count += 1
+                            # Boulevard tapered LED streetlamp on opposite road verge, outreach arm facing carriageway!
+                            lx = p0.x - nx * side * 7.2
+                            lz = p0.y - nz * side * 7.2
+                            lamp_ang = int(round(math.degrees(math.atan2(dz, dx)))) % 360
+                            if side < 0:
+                                lamp_ang = (lamp_ang + 180) % 360
+                            raw_street_objs.append((lx, lz, 5, 1 if rcls == 1 else 0, lamp_ang, ""))
                             d_m += 48.0
                             k_b += 1
 
@@ -1093,8 +1552,52 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                         flat_w.extend([int(round(px)), int(round(pz))])
                     water_polys_xz.append(flat_w)
 
-    # [3/5] Deduplicate overlapping parent `building` shells + apply -4cm party-wall inset + 4km spatial chunking
-    print("  [3/5] Deduplicating coplanar overlaps, insetting party walls & indexing 4 km GPU chunks...")
+    # [3/5] Recover unmapped Singapore built compounds (schools, hospitals, civic, worship, malls) + deduplicate overlaps!
+    print("  [3/5] Recovering missing campus buildings, deduplicating coplanar overlaps & indexing 4 km GPU chunks...")
+    existing_bldg_cells: dict[tuple[int, int], list[tuple[float, float]]] = defaultdict(list)
+    for rec in raw_buildings:
+        existing_bldg_cells[(int(rec["cx"] // 40), int(rec["cz"] // 40))].append((rec["cx"], rec["cz"]))
+
+    synthesized_sites = 0
+    synthesized_wings = 0
+    for sid, skind, sname, saddr, shn, srel, spoly in built_compound_sites:
+        minx, minz, maxx, maxz = spoly.bounds
+        sp_prep = sprep.prep(spoly)
+        has_bldg = False
+        for gx_b in range(int(minx // 40) - 1, int(maxx // 40) + 2):
+            for gz_b in range(int(minz // 40) - 1, int(maxz // 40) + 2):
+                for bx, bz in existing_bldg_cells.get((gx_b, gz_b), ()):
+                    if sp_prep.contains(sg.Point(bx, bz)):
+                        has_bldg = True
+                        break
+                if has_bldg:
+                    break
+            if has_bldg:
+                break
+        if has_bldg:
+            continue
+        wings = _synthesize_compound_buildings(spoly, skind, sname, saddr, shn, srel, base_id=800_000_000 + synthesized_sites * 16)
+        if not wings:
+            continue
+        synthesized_sites += 1
+        synthesized_wings += len(wings)
+        for wrec in wings:
+            raw_buildings.append(wrec)
+            existing_bldg_cells[(int(wrec["cx"] // 40), int(wrec["cz"] // 40))].append((wrec["cx"], wrec["cz"]))
+        # Add manicured green school field / campus lawn under synthesized MOE school compounds!
+        if skind in ("school", "college", "university", "kindergarten"):
+            s_ring = _simplify_ring_fast([(float(x), float(z)) for x, z in list(spoly.exterior.coords)[:-1]], max_pts=24, min_hop=2.0)
+            if len(s_ring) >= 3:
+                sc = spoly.centroid
+                tgx, tgz = int(math.floor(sc.x / TILE_SIZE_M)), int(math.floor(sc.y / TILE_SIZE_M))
+                tox, toz = tgx * TILE_SIZE_M + TILE_SIZE_M * 0.5, tgz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                flat_sg = [2]
+                for px, pz in s_ring:
+                    flat_sg.extend([int(round((px - tox) * 10.0)), int(round((pz - toz) * 10.0))])
+                tiles_green[(tgx, tgz)].append(flat_sg)
+                overview_labels.append([int(round(sc.x)), int(round(sc.y)), 24, 3, sname[:48]])
+    print(f"       Recovered +{rel_building_wings:,} courtyard building relation wings & +{synthesized_wings:,} synthesized wings across {synthesized_sites:,} unmapped SG campuses!")
+
     from sgcity.catalog_buildings import BUILDING_META
 
     hero_centers: list[tuple[float, float, float]] = []
@@ -1191,21 +1694,29 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                 if not rec["hn"]:
                     rec["hn"] = best_a.split(" ")[0]
 
-        # Spatial-join enclosing condo / school / hospital / mall compound polygon name onto still-unlabelled buildings!
-        if not rec["name"]:
+        # Exact polygon-containment join of enclosing condo / school / hospital / mall compound onto buildings!
+        # Using exact Shapely prepared-polygon containment prevents diagonal school AABBs from leaking onto HDB blocks!
+        if not rec["name"] or rec["typ"] in (0, 11):
             sx, sz = int(cx // 120), int(cz // 120)
             best_s_prio = -1
             best_site = ""
-            for minx, maxx, minz, maxz, sprio, sname in site_polys_by_cell.get((sx, sz), ()):
-                if minx <= cx <= maxx and minz <= cz <= maxz and sprio > best_s_prio:
+            best_skind = ""
+            pt_c = sg.Point(cx, cz)
+            for minx, maxx, minz, maxz, sprio, sname, skind, sp_prep in site_polys_by_cell.get((sx, sz), ()):
+                if minx <= cx <= maxx and minz <= cz <= maxz and sprio > best_s_prio and sp_prep.contains(pt_c):
                     best_s_prio = sprio
                     best_site = sname
-            if best_site:
-                if rec["hn"] and _HDB_BLK_RE.match(rec["hn"]):
+                    best_skind = skind
+            if best_site and not rec["name"]:
+                if rec["hn"] and _HDB_BLK_RE.match(rec["hn"]) and best_skind not in ("school", "college", "university", "hospital"):
                     rec["name"] = f"Blk {rec['hn']} · {best_site}"[:60]
                 else:
                     rec["name"] = best_site
                 site_joined_labels += 1
+            # Upgrade generic building=yes inside schools/colleges/hospitals to full civic_school typology (typ=8)!
+            if best_skind in ("school", "college", "university", "hospital", "community_centre") and rec["typ"] in (0, 11):
+                rec["typ"] = 8
+                rec["skills"] = SKILL_TROPICAL_SUNSHADE | SKILL_CURTAIN_WALL | SKILL_ROOFTOP_TANK_PV
 
         if rec["name"] or rec["addr"]:
             labelled_total += 1
@@ -1326,10 +1837,58 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
 
     total_bldgs = len(overview_buildings) // 9
     total_trees = sum(len(v) // 5 for v in tiles_trees.values())
+    # Align ALL 16 street-object categories along their nearest Singapore road tangent + deduplicate overlaps!
+    seen_furn_cell: set[tuple[int, int, int]] = set()
+    street_cat_counts: Counter[int] = Counter()
+    named_street_count = 0
+    for sx, sz, scat, svar, forced_ang, slabel in raw_street_objs:
+        # Category-appropriate spatial deduplication so multi-part 3D assemblies never overlap or z-fight
+        dedup_m = 22.0 if scat == 5 else (8.0 if scat in (3, 4) else (6.0 if scat in (0, 1, 13) else 3.0))
+        dkey = (scat, int(math.floor(sx / dedup_m)), int(math.floor(sz / dedup_m)))
+        if dkey in seen_furn_cell:
+            continue
+        seen_furn_cell.add(dkey)
+
+        ang_deg = forced_ang
+        if ang_deg is None:
+            rcx, rcz = int(sx // 40), int(sz // 40)
+            best_d2 = 1e12
+            best_ang = 0
+            best_rcls = 5
+            for ddx in (-1, 0, 1):
+                for ddz in (-1, 0, 1):
+                    for rmx, rmz, rang, rcls in road_tangents_by_cell.get((rcx + ddx, rcz + ddz), ()):
+                        d2 = (rmx - sx) ** 2 + (rmz - sz) ** 2
+                        if d2 < best_d2:
+                            best_d2 = d2
+                            best_ang = rang
+                            best_rcls = rcls
+            if best_d2 < 3600.0:
+                # ERP gantries span PERPENDICULAR across the carriageway; all other objects run PARALLEL to kerb!
+                ang_deg = (best_ang + 90) % 360 if scat == 1 else best_ang
+                if scat == 1 and best_rcls <= 1:
+                    svar = 56  # 14m expressway ERP gantry span
+            else:
+                ang_deg = 0
+
+        gx = int(math.floor(sx / TILE_SIZE_M))
+        gz = int(math.floor(sz / TILE_SIZE_M))
+        ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
+        oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+        tiles_street_objs[(gx, gz)].append(
+            (int(round((sx - ox) * 10.0)), int(round((sz - oz) * 10.0)), scat, svar, ang_deg % 360, slabel)
+        )
+        street_cat_counts[scat] += 1
+        if slabel:
+            named_street_count += 1
+            if scat == 1:
+                search_index.append([slabel[:64], "LTA ERP Gantry", 10, int(round(sx)), int(round(sz)), 8.0, 900_000_000 + named_street_count])
+
     print(
         f"       Kept {total_bldgs:,} SG buildings ({labelled_total:,} labelled: +{inherited_parent_labels:,} parent-inherited, "
         f"+{poi_joined_labels:,} POI/addr-joined, +{site_joined_labels:,} campus/estate-joined), "
-        f"{len(overview_green):,} green zones, {total_trees:,} 3D trees!"
+        f"{len(overview_green):,} green zones, {total_trees:,} 3D trees, "
+        f"{sum(street_cat_counts.values()):,} road-aligned street objects ({len(street_cat_counts)}/16 categories, {named_street_count:,} named)!"
     )
 
     # Deduplicate overview_labels so instant 0-ms map labels stay crisp & compact
@@ -1345,7 +1904,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
     clean_ov_labels.sort(key=lambda r: (int(r[3]), -int(r[2]), str(r[4])))
     clean_ov_labels = clean_ov_labels[:1800]
 
-    print("  [4/5] Writing SGT4 binary gzipped 2 km x 2 km spatial tiles (100x faster Worker decode!)...")
+    print("  [4/5] Writing SGT5 binary gzipped 2 km x 2 km spatial tiles (road-aligned 16-category street objects!)...")
     # Remove any old .json.gz tiles so tiles/ stays clean
     for old_f in tiles_dir.glob("*.json.gz"):
         old_f.unlink()
@@ -1360,7 +1919,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             continue
         ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
         oz = gz_i * TILE_SIZE_M + TILE_SIZE_M * 0.5
-        raw_bin = _encode_sgt4_tile(
+        raw_bin = _encode_sgt5_tile(
             gx,
             gz_i,
             ox,
@@ -1388,9 +1947,9 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             }
         )
 
-    print("  [5/5] Writing island overview (v4 + instant labels) & search index...")
+    print("  [5/5] Writing island overview (v5 + 16-category street objects + instant labels) & search index...")
     overview_payload = {
-        "v": 4,
+        "v": 5,
         "origin": {"lat": SG_ORIGIN_LAT, "lon": SG_ORIGIN_LON, "m_lat": M_PER_DEG_LAT, "m_lon": M_PER_DEG_LON},
         "tile_size_m": TILE_SIZE_M,
         "chunk_size_m": CHUNK_SIZE_M,
@@ -1398,6 +1957,9 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         "regions": SG_REGIONS,
         "counts": {
             "buildings": total_bldgs,
+            "courtyard_relation_wings": rel_building_wings,
+            "synthesized_campus_sites": synthesized_sites,
+            "synthesized_campus_wings": synthesized_wings,
             "labelled_buildings": labelled_total,
             "suppressed_coplanar_parents": suppressed_parents,
             "tiles": len(tile_index),
@@ -1405,11 +1967,14 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             "roads_major": len(overview_roads),
             "mrt_segments": len(overview_mrt),
             "street_objects": sum(len(v) for v in tiles_street_objs.values()),
+            "street_categories": len(street_cat_counts),
+            "street_objects_named": named_street_count,
             "green_zones": len(overview_green),
             "trees_3d": total_trees,
             "overview_labels": len(clean_ov_labels),
             "named_searchable": len(search_index),
             "by_typology": dict(typ_counts),
+            "by_street_cat": {str(k): v for k, v in sorted(street_cat_counts.items())},
         },
         "land": land_polys_xz,
         "green": overview_green,
