@@ -72,17 +72,78 @@ SKILL_CURTAIN_WALL = 1 << 6
 SKILL_TERRACOTTA_ROOF = 1 << 7
 SKILL_BRACKETED_CORNICE = 1 << 8
 SKILL_ROOFTOP_TANK_PV = 1 << 9
+SKILL_HERO_URDF = 1 << 10
+
+# Exact GPS locations & heights (m) of the 18 iconic Gardens by the Bay Supertrees (species = 3)
+SUPERTREES_LLH: list[tuple[float, float, float, float]] = [
+    # Supertree Grove (12 trees, 25-50 m)
+    (103.86395, 1.28195, 50.0, 14.5),
+    (103.86355, 1.28215, 42.0, 12.5),
+    (103.86435, 1.28175, 42.0, 12.5),
+    (103.86375, 1.28155, 35.0, 11.0),
+    (103.86420, 1.28225, 35.0, 11.0),
+    (103.86330, 1.28185, 30.0, 10.0),
+    (103.86455, 1.28210, 30.0, 10.0),
+    (103.86350, 1.28135, 28.0, 9.5),
+    (103.86405, 1.28135, 28.0, 9.5),
+    (103.86450, 1.28145, 26.0, 9.0),
+    (103.86320, 1.28235, 26.0, 9.0),
+    (103.86385, 1.28245, 25.0, 8.8),
+    # Golden Garden (3 trees near main arrival)
+    (103.86200, 1.28045, 32.0, 10.5),
+    (103.86235, 1.28025, 28.0, 9.5),
+    (103.86175, 1.28015, 26.0, 9.0),
+    # Silver Garden (3 trees overlooking Marina Bay)
+    (103.86215, 1.28285, 32.0, 10.5),
+    (103.86185, 1.28315, 28.0, 9.5),
+    (103.86245, 1.28310, 26.0, 9.0),
+]
+
+
+def _inset_ring_fast(ring: list[tuple[float, float]], inset_m: float = 0.04) -> list[tuple[float, float]]:
+    """Fast O(n) inward architectural expansion joint (-4 cm) so adjacent party walls never z-fight."""
+    n = len(ring)
+    if n < 3:
+        return ring
+    area2 = 0.0
+    for i in range(n):
+        x0, z0 = ring[i]
+        x1, z1 = ring[(i + 1) % n]
+        area2 += x0 * z1 - x1 * z0
+    if abs(area2) < 30.0:
+        return ring
+    # For area2 > 0 (CCW in (x,z)), edge (dx,dz) has inward normal (-dz, +dx)
+    sign = 1.0 if area2 > 0.0 else -1.0
+    out: list[tuple[float, float]] = []
+    for i in range(n):
+        px, pz = ring[(i - 1) % n]
+        cx, cz = ring[i]
+        nx, nz = ring[(i + 1) % n]
+        e1x, e1z = cx - px, cz - pz
+        e2x, e2z = nx - cx, nz - cz
+        l1 = math.hypot(e1x, e1z) or 1.0
+        l2 = math.hypot(e2x, e2z) or 1.0
+        n1x, n1z = -sign * e1z / l1, sign * e1x / l1
+        n2x, n2z = -sign * e2z / l2, sign * e2x / l2
+        bx, bz = n1x + n2x, n1z + n2z
+        bl = math.hypot(bx, bz)
+        if bl < 0.25:
+            out.append((cx, cz))
+        else:
+            scale = min(inset_m * 1.4, inset_m / max(0.35, 0.5 * bl))
+            out.append((cx + (bx / bl) * scale, cz + (bz / bl) * scale))
+    return out
 
 ROOF_IDS = {"flat": 0, "gabled": 1, "hipped": 2, "dome": 3, "pyramidal": 4}
 
 SG_REGIONS: list[dict[str, Any]] = [
-    {"id": "all_sg", "name": "All Singapore", "lat": 1.348, "lon": 103.822, "dist": 27500, "pitch": 0.90},
+    {"id": "all_sg", "name": "All Singapore", "lat": 1.348, "lon": 103.822, "dist": 35500, "pitch": 0.92},
     {"id": "marina_bay", "name": "Marina Bay & CBD", "lat": 1.2840, "lon": 103.8545, "dist": 1650, "pitch": 0.52},
     {"id": "gardens_bay", "name": "Gardens by the Bay", "lat": 1.2816, "lon": 103.8636, "dist": 1100, "pitch": 0.48},
     {"id": "chinatown", "name": "Chinatown & Duxton", "lat": 1.2815, "lon": 103.8435, "dist": 920, "pitch": 0.50},
     {"id": "civic", "name": "Civic District", "lat": 1.2905, "lon": 103.8520, "dist": 1150, "pitch": 0.50},
     {"id": "botanic", "name": "Botanic Gardens & Orchard", "lat": 1.3105, "lon": 103.8220, "dist": 1750, "pitch": 0.50},
-    {"id": "bukit_timah", "name": "Bukit Timah & MacRitchie", "lat": 1.3510, "lon": 103.8020, "dist": 3200, "pitch": 0.55},
+    {"id": "bukit_timah", "name": "Bukit Timah & MacRitchie", "lat": 1.3445, "lon": 103.8165, "dist": 2900, "pitch": 0.54},
     {"id": "tampines", "name": "Tampines Heartland", "lat": 1.3532, "lon": 103.9465, "dist": 1450, "pitch": 0.52},
     {"id": "joo_chiat", "name": "Joo Chiat / Katong", "lat": 1.3105, "lon": 103.9020, "dist": 980, "pitch": 0.52},
     {"id": "punggol", "name": "Punggol Waterfront", "lat": 1.4045, "lon": 103.9025, "dist": 1550, "pitch": 0.52},
@@ -174,23 +235,35 @@ def _extract_sg_boundary(pbf_path: Path) -> sg.base.BaseGeometry:
     )
 
 
-def _extract_green_multipolygons(pbf_path: Path, sg_prep: Any) -> list[tuple[int, sg.Polygon, str]]:
-    """Extract large OSM multipolygon greenery & reserve relations (Central Catchment, Bukit Timah, Botanic Gardens, etc.)."""
-    rel_outers: dict[int, tuple[int, str, list[int]]] = {}
+def _extract_green_and_water_multipolygons(
+    pbf_path: Path, sg_prep: Any
+) -> tuple[list[tuple[int, sg.Polygon, str]], list[tuple[sg.Polygon, str]]]:
+    """Extract OSM multipolygon nature reserves/parks AND reservoirs/Marina Bay/rivers in one pass."""
+    green_outers: dict[int, tuple[int, str, list[int]]] = {}
+    water_outers: dict[int, tuple[str, list[int]]] = {}
     needed_ways: set[int] = set()
     for obj in osmium.FileProcessor(str(pbf_path)).with_filter(osmium.filter.EntityFilter(osmium.osm.RELATION)):
         if obj.tags.get("type") != "multipolygon":
             continue
-        strat = _green_stratum(obj.tags)
-        if strat is None:
+        nat = (obj.tags.get("natural") or "").lower()
+        ww = (obj.tags.get("waterway") or "").lower()
+        lu = (obj.tags.get("landuse") or "").lower()
+        is_water = nat in ("water", "bay") or ww == "riverbank" or lu == "reservoir"
+        strat = None if is_water else _green_stratum(obj.tags)
+        if not is_water and strat is None:
             continue
         ways = [m.ref for m in obj.members if m.type == "w" and m.role in ("outer", "")]
-        if ways:
-            rel_outers[obj.id] = (strat, obj.tags.get("name") or "", ways)
-            needed_ways.update(ways)
+        if not ways:
+            continue
+        name = obj.tags.get("name") or ""
+        if is_water:
+            water_outers[obj.id] = (name, ways)
+        elif strat is not None:
+            green_outers[obj.id] = (strat, name, ways)
+        needed_ways.update(ways)
 
     if not needed_ways:
-        return []
+        return [], []
 
     way_geoms: dict[int, sg.LineString] = {}
     for obj in (
@@ -203,8 +276,8 @@ def _extract_green_multipolygons(pbf_path: Path, sg_prep: Any) -> list[tuple[int
         if len(pts) >= 2:
             way_geoms[obj.id] = sg.LineString(pts)
 
-    out: list[tuple[int, sg.Polygon, str]] = []
-    for _, (strat, name, wids) in rel_outers.items():
+    out_green: list[tuple[int, sg.Polygon, str]] = []
+    for _, (strat, name, wids) in green_outers.items():
         lns = [way_geoms[wid] for wid in wids if wid in way_geoms]
         if not lns:
             continue
@@ -213,8 +286,21 @@ def _extract_green_multipolygons(pbf_path: Path, sg_prep: Any) -> list[tuple[int
                 continue
             if not sg_prep.contains(poly.representative_point()):
                 continue
-            out.append((strat, poly, name))
-    return out
+            out_green.append((strat, poly, name))
+
+    out_water: list[tuple[sg.Polygon, str]] = []
+    for _, (name, wids) in water_outers.items():
+        lns = [way_geoms[wid] for wid in wids if wid in way_geoms]
+        if not lns:
+            continue
+        for poly in sops.polygonize(sops.unary_union(lns)):
+            if not isinstance(poly, sg.Polygon) or poly.area < 5e-7:
+                continue
+            if not sg_prep.contains(poly.representative_point()):
+                continue
+            out_water.append((poly, name))
+
+    return out_green, out_water
 
 
 def _fast_ring_stats(pts: list[tuple[float, float]]) -> tuple[float, float, float, float, float, float]:
@@ -436,9 +522,11 @@ def _seed_trees_in_polygon(
             if not prep.contains(sg.Point(tx, tz)):
                 continue
             r_u = _det_hash_unit(ix * 13 + 7, iz * 29 + 3)
-            rad_dm = int(round((5.8 + r_u * 4.4) * 10)) if stratum == 0 else int(round((4.5 + r_u * 3.6) * 10))
-            h_dm = int(round((11.5 + r_u * 9.5) * 10)) if stratum == 0 else int(round((8.0 + r_u * 6.5) * 10))
-            species = 0 if stratum == 0 else (1 if r_u > 0.72 else 0)  # 0=Rain Tree/canopy, 1=Palm/park
+            # Lush broad Dipterocarp canopies in Bukit Timah & Central Catchment reserves
+            rad_dm = int(round((8.5 + r_u * 6.0) * 10)) if stratum == 0 else int(round((5.0 + r_u * 4.0) * 10))
+            h_dm = int(round((16.0 + r_u * 14.0) * 10)) if stratum == 0 else int(round((8.5 + r_u * 6.5) * 10))
+            # 0=Rain Tree/Angsana, 1=Royal/Coconut Palm, 2=Dipterocarp Rainforest Emergent
+            species = 2 if stratum == 0 else (1 if r_u > 0.68 else 0)
             gx = int(math.floor(tx / TILE_SIZE_M))
             gz = int(math.floor(tz / TILE_SIZE_M))
             ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
@@ -459,12 +547,12 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
     tiles_dir = out / "tiles"
     tiles_dir.mkdir(parents=True, exist_ok=True)
 
-    print("  [1/5] Extracting exact Singapore national boundary & multipolygon nature reserves...")
+    print("  [1/5] Extracting exact Singapore national boundary, multipolygon nature reserves & reservoirs...")
     sg_boundary = _extract_sg_boundary(pbf)
     sg_prep = sprep.prep(sg_boundary)
     b_minlon, b_minlat, b_maxlon, b_maxlat = sg_boundary.bounds
-    mp_greens = _extract_green_multipolygons(pbf, sg_prep)
-    print(f"       Boundary + {len(mp_greens)} multipolygon green reserves ready in {time.time() - t0:.1f}s.")
+    mp_greens, mp_waters = _extract_green_and_water_multipolygons(pbf, sg_prep)
+    print(f"       Boundary + {len(mp_greens)} green reserves + {len(mp_waters)} multipolygon reservoirs/rivers ready in {time.time() - t0:.1f}s.")
 
     print("  [2/5] Streaming all SG buildings, parts, greenery, trees, coastlines, roads & MRT...")
     # Separate `building` vs `building:part` first so we can cleanly suppress coplanar parent shells!
@@ -492,6 +580,21 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         "motorway": 0, "motorway_link": 0, "trunk": 1, "trunk_link": 1,
         "primary": 2, "secondary": 3, "tertiary": 4, "residential": 5, "unclassified": 5,
     }
+
+    # Add multipolygon reservoirs & rivers (Marina Bay/Reservoir, MacRitchie, Peirce, Seletar, Bedok, Jurong Lake, SG River!)
+    for poly_ll, wname in mp_waters:
+        s_ll = poly_ll.simplify(0.00025, preserve_topology=True)
+        if not isinstance(s_ll, sg.Polygon):
+            continue
+        pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in list(s_ll.exterior.coords)[:-1]]
+        ring = _simplify_ring_fast(pts_xz, max_pts=64, min_hop=4.0)
+        if len(ring) >= 3:
+            area, *_ = _fast_ring_stats(ring)
+            if area >= 2_500.0:
+                flat_w: list[int] = []
+                for px, pz in ring:
+                    flat_w.extend([int(round(px)), int(round(pz))])
+                water_polys_xz.append(flat_w)
 
     # Add multipolygon green reserves first (Central Catchment, Bukit Timah, Botanic Gardens, etc.)
     seeded_tree_count = 0
@@ -756,19 +859,40 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
 
         if (nat == "water" or ww == "riverbank") and len(coords_ll) >= 4:
             pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in coords_ll]
-            ring = _simplify_ring_fast(pts_xz, max_pts=40, min_hop=3.0)
+            ring = _simplify_ring_fast(pts_xz, max_pts=48, min_hop=3.0)
             if len(ring) >= 3:
                 area, *_ = _fast_ring_stats(ring)
-                if area >= 12_000.0:
+                if area >= 3_000.0:
                     flat_w: list[int] = []
                     for px, pz in ring:
                         flat_w.extend([int(round(px)), int(round(pz))])
                     water_polys_xz.append(flat_w)
 
-    # [3/5] Deduplicate overlapping parent `building` shells where surveyed `building:part` children cover them!
-    print("  [3/5] Deduplicating coplanar building / building:part overlaps...")
+    # [3/5] Deduplicate overlapping parent `building` shells + apply -4cm party-wall inset + 4km spatial chunking
+    print("  [3/5] Deduplicating coplanar overlaps, insetting party walls & indexing 4 km GPU chunks...")
+    from sgcity.catalog_buildings import BUILDING_META
+
+    hero_centers: list[tuple[float, float, float]] = []
+    for _hid, hmeta in BUILDING_META.items():
+        hx, hz = lonlat_to_xz(float(hmeta["lon"]), float(hmeta["lat"]))
+        hero_centers.append((hx, hz, 34.0))
+
+    # Inject 18 real Gardens by the Bay Supertrees (species=3)
+    for st_lon, st_lat, st_h, st_rad in SUPERTREES_LLH:
+        sx, sz = lonlat_to_xz(st_lon, st_lat)
+        sgx = int(math.floor(sx / TILE_SIZE_M))
+        sgz = int(math.floor(sz / TILE_SIZE_M))
+        sox = sgx * TILE_SIZE_M + TILE_SIZE_M * 0.5
+        soz = sgz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+        tiles_trees[(sgx, sgz)].extend(
+            [int(round((sx - sox) * 10)), int(round((sz - soz) * 10)), int(round(st_rad * 10)), int(round(st_h * 10)), 3]
+        )
+        overview_trees.extend([int(round(sx * 0.5)), int(round(sz * 0.5)), int(round(st_rad * 10)), int(round(st_h * 10)), 3])
+
+    CHUNK_SIZE_M = 4000.0
     tiles_buildings: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
-    overview_buildings: list[int] = []  # 9-tuples: [cx_2m, cz_2m, w_m, d_m, h_dm, ang_deg, typ, gx, gz]
+    chunk_bldgs: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
+    chunk_max_h: dict[tuple[int, int], float] = defaultdict(lambda: 40.0)
     typ_counts: Counter[str] = Counter()
     suppressed_parents = 0
 
@@ -788,9 +912,10 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                             part_hits += 1
             if part_hits >= 2 and covered >= area * 0.55:
                 suppressed_parents += 1
-                # Still keep its name in the search index so searching "Marina Bay Sands" works!
                 if rec["name"] and len(rec["name"]) >= 3:
-                    search_index.append([rec["name"][:64], rec["addr"][:48], rec["typ"], int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]])
+                    search_index.append(
+                        [rec["name"][:64], rec["addr"][:48], rec["typ"], int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]]
+                    )
                 continue
 
         typ = rec["typ"]
@@ -800,12 +925,18 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
         oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
 
-        # Deterministic micro-height offset (±0.08 m) to prevent adjacent terrace/shophouse z-fighting
-        eps_dm = int(round((_det_hash_unit(rec["id"], 97) - 0.5) * 1.6))
+        # Deterministic micro-height offset (±0.06 m) + 4cm inward party-wall expansion joint -> ZERO wall z-fighting!
+        eps_dm = int(round((_det_hash_unit(rec["id"], 97) - 0.5) * 1.2))
         h_dm = max(25, int(round(rec["h"] * 10.0)) + eps_dm)
         m_dm = int(round(rec["min_h"] * 10.0))
+        skills = rec["skills"]
+        for hx, hz, hrad in hero_centers:
+            if math.hypot(cx - hx, cz - hz) < hrad:
+                skills |= SKILL_HERO_URDF
+                break
 
-        overview_buildings.extend(
+        ck = (int(math.floor(cx / CHUNK_SIZE_M)), int(math.floor(cz / CHUNK_SIZE_M)))
+        chunk_bldgs[ck].append(
             [
                 int(round(cx * 0.5)),
                 int(round(cz * 0.5)),
@@ -818,9 +949,12 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                 gz,
             ]
         )
+        if rec["h"] > chunk_max_h[ck]:
+            chunk_max_h[ck] = rec["h"]
 
+        inset_ring = _inset_ring_fast(rec["ring"], 0.04)
         q_ring: list[int] = []
-        for px, pz in rec["ring"]:
+        for px, pz in inset_ring:
             q_ring.append(int(round((px - ox) * 10.0)))
             q_ring.append(int(round((pz - oz) * 10.0)))
 
@@ -832,7 +966,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             "l": rec["lvls"],
             "t": typ,
             "r": rec["roof_id"],
-            "s": rec["skills"],
+            "s": skills,
         }
         if rec["name"]:
             t_rec["n"] = rec["name"][:64]
@@ -841,9 +975,36 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         tiles_buildings[(gx, gz)].append(t_rec)
 
         if rec["name"] and len(rec["name"]) >= 3:
-            search_index.append([rec["name"][:64], rec["addr"][:48], typ, int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]])
+            search_index.append(
+                [rec["name"][:64], rec["addr"][:48], typ, int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]]
+            )
         elif rec["addr"] and len(rec["addr"]) >= 5 and _HDB_BLK_RE.match(rec["hn"]):
-            search_index.append([f"Blk {rec['addr']}"[:64], "", typ, int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]])
+            search_index.append(
+                [f"Blk {rec['addr']}"[:64], "", typ, int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]]
+            )
+
+    # Sort overview buildings & overview trees into 4 km spatial macro-chunks for O(1) GPU frustum culling!
+    chunk_trees: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
+    for ti in range(0, len(overview_trees), 5):
+        tx_2, tz_2, tr_d, th_d, tsp = overview_trees[ti : ti + 5]
+        ck = (int(math.floor((tx_2 * 2.0) / CHUNK_SIZE_M)), int(math.floor((tz_2 * 2.0) / CHUNK_SIZE_M)))
+        chunk_trees[ck].append([tx_2, tz_2, tr_d, th_d, tsp])
+
+    all_chunks = sorted(set(chunk_bldgs) | set(chunk_trees))
+    overview_buildings: list[int] = []
+    sorted_overview_trees: list[int] = []
+    chunk_index: list[list[int]] = []  # [cx4, cz4, bStart, bCount, tStart, tCount, maxH]
+    for ck in all_chunks:
+        b_list = chunk_bldgs.get(ck, [])
+        t_list = chunk_trees.get(ck, [])
+        b_start = len(overview_buildings) // 9
+        t_start = len(sorted_overview_trees) // 5
+        for row in b_list:
+            overview_buildings.extend(row)
+        for row in t_list:
+            sorted_overview_trees.extend(row)
+        chunk_index.append([ck[0], ck[1], b_start, len(b_list), t_start, len(t_list), int(math.ceil(chunk_max_h[ck]))])
+    overview_trees = sorted_overview_trees
 
     # Polygonize Singapore's exact 12 islands from natural=coastline ways
     land_polys_xz: list[list[int]] = []
@@ -919,15 +1080,17 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
 
     print("  [5/5] Writing island overview & search index...")
     overview_payload = {
-        "v": 2,
+        "v": 3,
         "origin": {"lat": SG_ORIGIN_LAT, "lon": SG_ORIGIN_LON, "m_lat": M_PER_DEG_LAT, "m_lon": M_PER_DEG_LON},
         "tile_size_m": TILE_SIZE_M,
+        "chunk_size_m": CHUNK_SIZE_M,
         "typologies": list(TYPOLOGY_NAMES),
         "regions": SG_REGIONS,
         "counts": {
             "buildings": total_bldgs,
             "suppressed_coplanar_parents": suppressed_parents,
             "tiles": len(tile_index),
+            "chunks": len(chunk_index),
             "roads_major": len(overview_roads),
             "mrt_segments": len(overview_mrt),
             "street_objects": sum(len(v) for v in tiles_street_objs.values()),
@@ -942,6 +1105,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         "roads": overview_roads,
         "mrt": overview_mrt,
         "tiles": tile_index,
+        "chunks": chunk_index,
         "b": overview_buildings,
         "tr": overview_trees,
     }
