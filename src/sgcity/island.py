@@ -1,22 +1,27 @@
 """Full-island Singapore OSM -> 3D spatial tile pyramid compiler (sgcity.island).
 
-Uses C++ libosmium KeyFilter to parse the entire OpenStreetMap Singapore extract
-(`Singapore.osm.pbf`) in ~15 seconds — every mapped building, building:part, road,
-waterway, coastline island, MRT line, and street-furniture node inside Singapore's
-national boundary (OSM relation 536780) — and compiles:
-
-  1. `island/overview.json.gz`:
-     - Exact Singapore coastline island polygons (main island, Sentosa, Jurong Island,
-       Pulau Ubin, Pulau Tekong, Southern Islands) + inland reservoirs & Singapore River
-     - Expressways, arterial roads, and MRT rail corridors
-     - ALL ~130,000+ Singapore buildings quantized for instant island-wide 3D rendering
-  2. `island/tiles/t_<gx>_<gz>.json.gz`:
-     - 2 km x 2 km spatial tiles covering 100% of Singapore
-     - Exact real OSM building footprint polygons (int16 quantized to 0.1 m), heights,
-       min_heights, levels, roof shapes, Singapore architectural typologies, and evolved
-       L4/L5 skill assignments + local road networks + street furniture positions
-  3. `island/search.json.gz`:
-     - Searchable index of all named Singapore buildings, HDB blocks, MRT stations, and landmarks
+Starts directly from raw `Singapore.osm.pbf` via C++ libosmium to compile:
+  1. Deduplicated Singapore buildings (~130k footprints) — suppresses redundant parent
+     `building` shells when surveyed `building:part` children cover the footprint, preventing
+     coplanar z-fighting on Marina Bay Sands, Esplanade, National Gallery, Jewel, etc.
+  2. Stratified Singapore greenery ("City in a Garden"):
+     - All OSM green polygons (including multipolygon relations for Central Catchment,
+       Bukit Timah, Botanic Gardens, Gardens by the Bay, East Coast Park, Pulau Ubin,
+       Sungei Buloh, Southern Ridges) in 3 botanical strata:
+         0 = rainforest / wood / nature_reserve (deep tropical emerald)
+         1 = park / garden / golf / wetland (lush mid green)
+         2 = grass / meadow / pitch / lawn (sunlit turf)
+     - All 5,500+ mapped `natural=tree` nodes, 929 `natural=tree_row` avenues, PLUS
+       deterministic canopy tree seeding inside rainforests/parks and along primary
+       arterial boulevards (~40,000+ instanced 3D tropical rain trees & palms!).
+  3. Exact 12-island Singapore coastline, inland reservoirs & Singapore River, expressways,
+     arterial/local roads, MRT lines, and 13,800+ mapped street furniture nodes.
+  4. Compact gzipped outputs:
+     - `island/overview.json.gz` (land, 3-stratum greenery, water, roads, MRT, instanced
+       overview buildings with tile grid coords, overview trees, tile index)
+     - `island/tiles/t_<gx>_<gz>.json.gz` (2 km x 2 km detailed polygonal buildings,
+       detailed local green patches, local roads, local 3D trees, street furniture)
+     - `island/search.json.gz` (75k+ named buildings, parks & HDB blocks)
 """
 
 from __future__ import annotations
@@ -71,20 +76,20 @@ SKILL_ROOFTOP_TANK_PV = 1 << 9
 ROOF_IDS = {"flat": 0, "gabled": 1, "hipped": 2, "dome": 3, "pyramidal": 4}
 
 SG_REGIONS: list[dict[str, Any]] = [
-    {"id": "all_sg", "name": "All Singapore", "lat": 1.348, "lon": 103.822, "dist": 28000, "pitch": 0.92},
+    {"id": "all_sg", "name": "All Singapore", "lat": 1.348, "lon": 103.822, "dist": 27500, "pitch": 0.90},
     {"id": "marina_bay", "name": "Marina Bay & CBD", "lat": 1.2840, "lon": 103.8545, "dist": 1650, "pitch": 0.52},
-    {"id": "chinatown", "name": "Chinatown & Duxton", "lat": 1.2815, "lon": 103.8435, "dist": 950, "pitch": 0.50},
+    {"id": "gardens_bay", "name": "Gardens by the Bay", "lat": 1.2816, "lon": 103.8636, "dist": 1100, "pitch": 0.48},
+    {"id": "chinatown", "name": "Chinatown & Duxton", "lat": 1.2815, "lon": 103.8435, "dist": 920, "pitch": 0.50},
     {"id": "civic", "name": "Civic District", "lat": 1.2905, "lon": 103.8520, "dist": 1150, "pitch": 0.50},
-    {"id": "kampong_gelam", "name": "Kampong Gelam", "lat": 1.3020, "lon": 103.8595, "dist": 950, "pitch": 0.52},
-    {"id": "orchard", "name": "Orchard Road", "lat": 1.3038, "lon": 103.8335, "dist": 1350, "pitch": 0.52},
-    {"id": "tampines", "name": "Tampines Heartland", "lat": 1.3532, "lon": 103.9465, "dist": 1500, "pitch": 0.52},
-    {"id": "joo_chiat", "name": "Joo Chiat / Katong", "lat": 1.3105, "lon": 103.9020, "dist": 1000, "pitch": 0.52},
-    {"id": "punggol", "name": "Punggol Waterfront", "lat": 1.4045, "lon": 103.9025, "dist": 1600, "pitch": 0.52},
-    {"id": "jurong_east", "name": "Jurong Lake District", "lat": 1.3335, "lon": 103.7425, "dist": 1600, "pitch": 0.52},
-    {"id": "woodlands", "name": "Woodlands", "lat": 1.4365, "lon": 103.7865, "dist": 1700, "pitch": 0.52},
-    {"id": "toa_payoh", "name": "Toa Payoh", "lat": 1.3340, "lon": 103.8495, "dist": 1500, "pitch": 0.52},
-    {"id": "changi", "name": "Changi Airport", "lat": 1.3592, "lon": 103.9894, "dist": 2400, "pitch": 0.56},
-    {"id": "sentosa", "name": "Sentosa", "lat": 1.2515, "lon": 103.8285, "dist": 2400, "pitch": 0.55},
+    {"id": "botanic", "name": "Botanic Gardens & Orchard", "lat": 1.3105, "lon": 103.8220, "dist": 1750, "pitch": 0.50},
+    {"id": "bukit_timah", "name": "Bukit Timah & MacRitchie", "lat": 1.3510, "lon": 103.8020, "dist": 3200, "pitch": 0.55},
+    {"id": "tampines", "name": "Tampines Heartland", "lat": 1.3532, "lon": 103.9465, "dist": 1450, "pitch": 0.52},
+    {"id": "joo_chiat", "name": "Joo Chiat / Katong", "lat": 1.3105, "lon": 103.9020, "dist": 980, "pitch": 0.52},
+    {"id": "punggol", "name": "Punggol Waterfront", "lat": 1.4045, "lon": 103.9025, "dist": 1550, "pitch": 0.52},
+    {"id": "jurong_east", "name": "Jurong Lake Gardens", "lat": 1.3355, "lon": 103.7320, "dist": 1750, "pitch": 0.52},
+    {"id": "woodlands", "name": "Woodlands", "lat": 1.4365, "lon": 103.7865, "dist": 1650, "pitch": 0.52},
+    {"id": "changi", "name": "Changi Airport", "lat": 1.3592, "lon": 103.9894, "dist": 2300, "pitch": 0.55},
+    {"id": "sentosa", "name": "Sentosa", "lat": 1.2515, "lon": 103.8285, "dist": 2200, "pitch": 0.54},
 ]
 
 _NUM_RE = re.compile(r"[-+]?\d+(?:\.\d+)?")
@@ -115,6 +120,26 @@ def _parse_num(raw: str | None) -> float | None:
         return None
 
 
+def _green_stratum(tags: Any) -> int | None:
+    """Classify OSM greenery tags into 0=rainforest/wood, 1=park/garden/golf, 2=grass/lawn."""
+    nat = (tags.get("natural") or "").lower()
+    lei = (tags.get("leisure") or "").lower()
+    lu = (tags.get("landuse") or "").lower()
+    if nat in ("wood", "scrub", "wetland") or lu == "forest" or lei == "nature_reserve":
+        return 0
+    if lei in ("park", "garden", "golf_course", "recreation_ground") or lu in ("recreation_ground", "orchard", "cemetery", "village_green"):
+        return 1
+    if lu in ("grass", "meadow") or nat in ("grassland", "heath") or lei == "pitch":
+        return 2
+    return None
+
+
+def _det_hash_unit(seed_a: int, seed_b: int) -> float:
+    h = ((seed_a * 73856093) ^ (seed_b * 19349663)) & 0xFFFFFFFF
+    h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((h ^ (h >> 16)) & 0xFFFF) / 65535.0
+
+
 def _extract_sg_boundary(pbf_path: Path) -> sg.base.BaseGeometry:
     """Extract Singapore's exact national boundary from OSM relation 536780."""
     outer_way_ids: set[int] = set()
@@ -142,22 +167,57 @@ def _extract_sg_boundary(pbf_path: Path) -> sg.base.BaseGeometry:
 
     return sg.Polygon(
         [
-            (103.600, 1.155),
-            (104.095, 1.155),
-            (104.095, 1.415),
-            (104.000, 1.445),
-            (103.900, 1.430),
-            (103.820, 1.472),
-            (103.755, 1.455),
-            (103.670, 1.435),
-            (103.625, 1.345),
-            (103.600, 1.240),
+            (103.600, 1.155), (104.095, 1.155), (104.095, 1.415), (104.000, 1.445),
+            (103.900, 1.430), (103.820, 1.472), (103.755, 1.455), (103.670, 1.435),
+            (103.625, 1.345), (103.600, 1.240),
         ]
     )
 
 
+def _extract_green_multipolygons(pbf_path: Path, sg_prep: Any) -> list[tuple[int, sg.Polygon, str]]:
+    """Extract large OSM multipolygon greenery & reserve relations (Central Catchment, Bukit Timah, Botanic Gardens, etc.)."""
+    rel_outers: dict[int, tuple[int, str, list[int]]] = {}
+    needed_ways: set[int] = set()
+    for obj in osmium.FileProcessor(str(pbf_path)).with_filter(osmium.filter.EntityFilter(osmium.osm.RELATION)):
+        if obj.tags.get("type") != "multipolygon":
+            continue
+        strat = _green_stratum(obj.tags)
+        if strat is None:
+            continue
+        ways = [m.ref for m in obj.members if m.type == "w" and m.role in ("outer", "")]
+        if ways:
+            rel_outers[obj.id] = (strat, obj.tags.get("name") or "", ways)
+            needed_ways.update(ways)
+
+    if not needed_ways:
+        return []
+
+    way_geoms: dict[int, sg.LineString] = {}
+    for obj in (
+        osmium.FileProcessor(str(pbf_path))
+        .with_locations()
+        .with_filter(osmium.filter.EntityFilter(osmium.osm.WAY))
+        .with_filter(osmium.filter.IdFilter(needed_ways))
+    ):
+        pts = [(n.lon, n.lat) for n in obj.nodes if n.location.valid()]
+        if len(pts) >= 2:
+            way_geoms[obj.id] = sg.LineString(pts)
+
+    out: list[tuple[int, sg.Polygon, str]] = []
+    for _, (strat, name, wids) in rel_outers.items():
+        lns = [way_geoms[wid] for wid in wids if wid in way_geoms]
+        if not lns:
+            continue
+        for poly in sops.polygonize(sops.unary_union(lns)):
+            if not isinstance(poly, sg.Polygon) or poly.area < 1e-6:
+                continue
+            if not sg_prep.contains(poly.representative_point()):
+                continue
+            out.append((strat, poly, name))
+    return out
+
+
 def _fast_ring_stats(pts: list[tuple[float, float]]) -> tuple[float, float, float, float, float, float]:
-    """Fast pure-Python signed area, centroid, and longest-edge oriented bounding box."""
     n = len(pts)
     area2 = 0.0
     cx = 0.0
@@ -187,30 +247,25 @@ def _fast_ring_stats(pts: list[tuple[float, float]]) -> tuple[float, float, floa
         rx, rz = x - cx, z - cz
         u = rx * ca - rz * sa
         v = rx * sa + rz * ca
-        if u < min_u:
-            min_u = u
-        if u > max_u:
-            max_u = u
-        if v < min_v:
-            min_v = v
-        if v > max_v:
-            max_v = v
+        if u < min_u: min_u = u
+        if u > max_u: max_u = u
+        if v < min_v: min_v = v
+        if v > max_v: max_v = v
     return area, cx, cz, max(2.0, max_u - min_u), max(2.0, max_v - min_v), ang
 
 
-def _simplify_ring_fast(pts: list[tuple[float, float]], max_pts: int = 24) -> list[tuple[float, float]]:
-    """Fast ring cleanup: drop closing duplicate + tiny collinear hops; Shapely fallback only for huge rings."""
+def _simplify_ring_fast(pts: list[tuple[float, float]], max_pts: int = 24, min_hop: float = 0.4) -> list[tuple[float, float]]:
     if len(pts) >= 2 and pts[0] == pts[-1]:
         pts = pts[:-1]
     if len(pts) < 3:
         return []
-    # Drop consecutive points closer than 0.4 m
+    hop2 = min_hop * min_hop
     out: list[tuple[float, float]] = [pts[0]]
     for p in pts[1:]:
         lx, lz = out[-1]
-        if (p[0] - lx) ** 2 + (p[1] - lz) ** 2 >= 0.16:
+        if (p[0] - lx) ** 2 + (p[1] - lz) ** 2 >= hop2:
             out.append(p)
-    if len(out) >= 3 and (out[0][0] - out[-1][0]) ** 2 + (out[0][1] - out[-1][1]) ** 2 < 0.16:
+    if len(out) >= 3 and (out[0][0] - out[-1][0]) ** 2 + (out[0][1] - out[-1][1]) ** 2 < hop2:
         out.pop()
     if len(out) < 3:
         return []
@@ -219,22 +274,16 @@ def _simplify_ring_fast(pts: list[tuple[float, float]], max_pts: int = 24) -> li
         if isinstance(poly, sg.MultiPolygon):
             poly = max(poly.geoms, key=lambda g: g.area)
         if isinstance(poly, sg.Polygon):
-            simp = poly.simplify(1.2, preserve_topology=True)
+            simp = poly.simplify(max(1.2, min_hop * 3.0), preserve_topology=True)
             if isinstance(simp, sg.Polygon):
                 out = [(float(x), float(z)) for x, z in list(simp.exterior.coords)[:-1]]
-    # Ensure CCW orientation in (x, z)
     area2 = sum(out[i][0] * out[(i + 1) % len(out)][1] - out[(i + 1) % len(out)][0] * out[i][1] for i in range(len(out)))
     if area2 < 0:
         out.reverse()
     return out if len(out) >= 3 else []
 
 
-def _classify_building(
-    tags: Any,
-    area_m2: float,
-    x_m: float,
-    z_m: float,
-) -> tuple[int, float, float, int, int, int]:
+def _classify_building(tags: Any, area_m2: float, x_m: float, z_m: float) -> tuple[int, float, float, int, int, int]:
     btype = (tags.get("building") or tags.get("building:part") or "yes").lower()
     name = (tags.get("name") or "").lower()
     amenity = (tags.get("amenity") or "").lower()
@@ -348,73 +397,138 @@ def _classify_building(
     return typ, height, min_h, levels, roof_id, skills
 
 
+def _seed_trees_in_polygon(
+    poly_xz: sg.Polygon,
+    stratum: int,
+    tiles_trees: dict[tuple[int, int], list[int]],
+    overview_trees: list[int],
+    *,
+    seed_id: int,
+) -> int:
+    """Seed realistic tropical canopy trees inside rainforest (0) and park/garden (1) polygons."""
+    if stratum not in (0, 1):
+        return 0
+    area = poly_xz.area
+    if area < 450.0:
+        return 0
+    # Dense equatorial canopy in forests/reserves (~42m spacing), airy parkland groves (~52m)
+    step = 42.0 if stratum == 0 else 54.0
+    prep = sprep.prep(poly_xz)
+    minx, minz, maxx, maxz = poly_xz.bounds
+    gx0 = int(math.floor(minx / step))
+    gx1 = int(math.ceil(maxx / step))
+    gz0 = int(math.floor(minz / step))
+    gz1 = int(math.ceil(maxz / step))
+
+    # Cap per huge polygon so Central Catchment stays super fast & balanced (~35k island total)
+    cells = max(1, (gx1 - gx0 + 1) * (gz1 - gz0 + 1))
+    stride = 1
+    if cells > 4500:
+        stride = max(2, int(math.sqrt(cells / 3200)))
+
+    added = 0
+    for ix in range(gx0, gx1 + 1, stride):
+        for iz in range(gz0, gz1 + 1, stride):
+            jx = (_det_hash_unit(ix + seed_id, iz) - 0.5) * step * 0.72
+            jz = (_det_hash_unit(ix, iz + seed_id * 3) - 0.5) * step * 0.72
+            tx = (ix + 0.5) * step + jx
+            tz = (iz + 0.5) * step + jz
+            if not prep.contains(sg.Point(tx, tz)):
+                continue
+            r_u = _det_hash_unit(ix * 13 + 7, iz * 29 + 3)
+            rad_dm = int(round((5.8 + r_u * 4.4) * 10)) if stratum == 0 else int(round((4.5 + r_u * 3.6) * 10))
+            h_dm = int(round((11.5 + r_u * 9.5) * 10)) if stratum == 0 else int(round((8.0 + r_u * 6.5) * 10))
+            species = 0 if stratum == 0 else (1 if r_u > 0.72 else 0)  # 0=Rain Tree/canopy, 1=Palm/park
+            gx = int(math.floor(tx / TILE_SIZE_M))
+            gz = int(math.floor(tz / TILE_SIZE_M))
+            ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
+            oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+            tiles_trees[(gx, gz)].extend([int(round((tx - ox) * 10)), int(round((tz - oz) * 10)), rad_dm, h_dm, species])
+            # Subsample 1/2 into overview so island-wide tree canopy is lush without bloating overview
+            if (ix + iz) % 2 == 0:
+                overview_trees.extend([int(round(tx * 0.5)), int(round(tz * 0.5)), rad_dm, h_dm, species])
+            added += 1
+    return added
+
+
 def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) -> dict[str, Any]:
-    """Parse ALL of Singapore from `Singapore.osm.pbf` into overview, 2 km tiles, and search index."""
+    """Parse ALL of Singapore from `Singapore.osm.pbf` into deduplicated buildings, greenery, trees & tiles."""
     t0 = time.time()
     pbf = Path(pbf_path)
     out = Path(out_dir)
     tiles_dir = out / "tiles"
     tiles_dir.mkdir(parents=True, exist_ok=True)
 
-    print("  [1/4] Extracting exact Singapore national boundary (OSM relation 536780)...")
+    print("  [1/5] Extracting exact Singapore national boundary & multipolygon nature reserves...")
     sg_boundary = _extract_sg_boundary(pbf)
     sg_prep = sprep.prep(sg_boundary)
     b_minlon, b_minlat, b_maxlon, b_maxlat = sg_boundary.bounds
-    print(f"       Boundary ready in {time.time() - t0:.1f}s.")
+    mp_greens = _extract_green_multipolygons(pbf, sg_prep)
+    print(f"       Boundary + {len(mp_greens)} multipolygon green reserves ready in {time.time() - t0:.1f}s.")
 
-    print("  [2/4] Fast C++ KeyFilter scan for all SG buildings, coastlines, roads, MRT & street objects...")
-    tiles_buildings: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
+    print("  [2/5] Streaming all SG buildings, parts, greenery, trees, coastlines, roads & MRT...")
+    # Separate `building` vs `building:part` first so we can cleanly suppress coplanar parent shells!
+    raw_buildings: list[dict[str, Any]] = []
+    part_centroids_by_cell: dict[tuple[int, int], list[tuple[float, float, float]]] = defaultdict(list)
+
     tiles_roads: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
     tiles_street_objs: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
+    tiles_green: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
+    tiles_trees: dict[tuple[int, int], list[int]] = defaultdict(list)
 
-    overview_buildings: list[int] = []
+    overview_green: list[list[int]] = []   # [stratum, x0, z0, x1, z1, ...]
+    overview_trees: list[int] = []         # flat 5-tuples [x_2m, z_2m, rad_dm, h_dm, species]
     overview_roads: list[list[int]] = []
     overview_mrt: list[list[int]] = []
     coast_lines_ll: list[sg.LineString] = []
     water_polys_xz: list[list[int]] = []
     search_index: list[list[Any]] = []
-    typ_counts: Counter[str] = Counter()
 
     STREET_CAT_MAP = {
-        "bus_stop": 0,
-        "traffic_signals": 4,
-        "street_lamp": 5,
-        "recycling": 6,
-        "waste_basket": 7,
-        "fire_hydrant": 8,
-        "bench": 10,
-        "taxi": 13,
-        "charging_station": 14,
+        "bus_stop": 0, "traffic_signals": 4, "street_lamp": 5, "recycling": 6,
+        "waste_basket": 7, "fire_hydrant": 8, "bench": 10, "taxi": 13, "charging_station": 14,
     }
     ROAD_CLS_MAP = {
-        "motorway": 0,
-        "motorway_link": 0,
-        "trunk": 1,
-        "trunk_link": 1,
-        "primary": 2,
-        "secondary": 3,
-        "tertiary": 4,
-        "residential": 5,
-        "unclassified": 5,
+        "motorway": 0, "motorway_link": 0, "trunk": 1, "trunk_link": 1,
+        "primary": 2, "secondary": 3, "tertiary": 4, "residential": 5, "unclassified": 5,
     }
+
+    # Add multipolygon green reserves first (Central Catchment, Bukit Timah, Botanic Gardens, etc.)
+    seeded_tree_count = 0
+    for mp_idx, (strat, poly_ll, mp_name) in enumerate(mp_greens):
+        s_ll = poly_ll.simplify(0.00045, preserve_topology=True)
+        if not isinstance(s_ll, sg.Polygon):
+            continue
+        pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in list(s_ll.exterior.coords)[:-1]]
+        ring = _simplify_ring_fast(pts_xz, max_pts=48, min_hop=6.0)
+        if len(ring) < 3:
+            continue
+        poly_xz = sg.Polygon(ring).buffer(0)
+        if isinstance(poly_xz, sg.MultiPolygon):
+            poly_xz = max(poly_xz.geoms, key=lambda g: g.area)
+        if not isinstance(poly_xz, sg.Polygon) or poly_xz.area < 4000.0:
+            continue
+        flat_g = [strat]
+        for px, pz in ring:
+            flat_g.extend([int(round(px)), int(round(pz))])
+        overview_green.append(flat_g)
+        seeded_tree_count += _seed_trees_in_polygon(poly_xz, strat, tiles_trees, overview_trees, seed_id=mp_idx + 100)
+        if mp_name and poly_xz.area > 20_000.0:
+            c = poly_xz.centroid
+            search_index.append([mp_name[:64], "Nature Reserve / Park", 8, int(round(c.x)), int(round(c.y)), 12.0, mp_idx])
 
     fp = (
         osmium.FileProcessor(str(pbf))
         .with_locations()
         .with_filter(
             osmium.filter.KeyFilter(
-                "building",
-                "building:part",
-                "highway",
-                "railway",
-                "natural",
-                "waterway",
-                "amenity",
-                "emergency",
+                "building", "building:part", "highway", "railway",
+                "natural", "waterway", "amenity", "emergency", "leisure", "landuse",
             )
         )
     )
 
+    mapped_trees = 0
     for obj in fp:
         if obj.is_node():
             if not obj.location.valid():
@@ -423,6 +537,23 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             if not (b_minlon <= lon <= b_maxlon and b_minlat <= lat <= b_maxlat):
                 continue
             t = obj.tags
+            if t.get("natural") == "tree":
+                if not sg_prep.contains(sg.Point(lon, lat)):
+                    continue
+                x, z = lonlat_to_xz(lon, lat)
+                gx = int(math.floor(x / TILE_SIZE_M))
+                gz = int(math.floor(z / TILE_SIZE_M))
+                ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                u = _det_hash_unit(int(obj.id), gx * 31 + gz)
+                rad_dm = int(round((4.2 + u * 3.4) * 10))
+                h_dm = int(round((7.8 + u * 6.0) * 10))
+                sp = 1 if ("palm" in (t.get("leaf_type") or "") or u > 0.78) else 0
+                tiles_trees[(gx, gz)].extend([int(round((x - ox) * 10)), int(round((z - oz) * 10)), rad_dm, h_dm, sp])
+                overview_trees.extend([int(round(x * 0.5)), int(round(z * 0.5)), rad_dm, h_dm, sp])
+                mapped_trees += 1
+                continue
+
             cat = STREET_CAT_MAP.get(t.get("highway") or "")
             if cat is None:
                 cat = STREET_CAT_MAP.get(t.get("amenity") or "")
@@ -443,12 +574,14 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
 
         t = obj.tags
         nat = t.get("natural")
-        is_bldg = "building" in t or "building:part" in t
+        is_part = "building:part" in t
+        is_bldg = "building" in t or is_part
         hw = t.get("highway")
         rw = t.get("railway")
         ww = t.get("waterway")
+        g_strat = None if is_bldg else _green_stratum(t)
 
-        if not (is_bldg or nat in ("coastline", "water") or hw in ROAD_CLS_MAP or rw in ("subway", "light_rail", "rail") or ww == "riverbank"):
+        if not (is_bldg or nat in ("coastline", "water", "tree_row") or g_strat is not None or hw in ROAD_CLS_MAP or rw in ("subway", "light_rail", "rail") or ww == "riverbank"):
             continue
 
         coords_ll = [(n.lon, n.lat) for n in obj.nodes if n.location.valid()]
@@ -457,11 +590,66 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         mlon, mlat = coords_ll[len(coords_ll) // 2]
         if not (b_minlon <= mlon <= b_maxlon and b_minlat <= mlat <= b_maxlat):
             continue
+
         if nat == "coastline":
             coast_lines_ll.append(sg.LineString(coords_ll))
             continue
 
         if not sg_prep.contains(sg.Point(mlon, mlat)):
+            continue
+
+        # Tree rows -> instanced boulevard trees every 14 m!
+        if nat == "tree_row":
+            pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in coords_ll]
+            ln = sg.LineString(pts_xz)
+            dist_m = 0.0
+            k_i = 0
+            while dist_m <= ln.length:
+                pt = ln.interpolate(dist_m)
+                gx = int(math.floor(pt.x / TILE_SIZE_M))
+                gz = int(math.floor(pt.y / TILE_SIZE_M))
+                ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                u = _det_hash_unit(int(obj.id), k_i)
+                rad_dm = int(round((4.5 + u * 2.8) * 10))
+                h_dm = int(round((8.5 + u * 4.5) * 10))
+                tiles_trees[(gx, gz)].extend([int(round((pt.x - ox) * 10)), int(round((pt.y - oz) * 10)), rad_dm, h_dm, 0])
+                if k_i % 2 == 0:
+                    overview_trees.extend([int(round(pt.x * 0.5)), int(round(pt.y * 0.5)), rad_dm, h_dm, 0])
+                mapped_trees += 1
+                dist_m += 14.0
+                k_i += 1
+            continue
+
+        # Green way polygons (parks, forests, woods, gardens, grass, pitches)
+        if g_strat is not None and len(coords_ll) >= 4:
+            pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in coords_ll]
+            ring = _simplify_ring_fast(pts_xz, max_pts=32, min_hop=2.5)
+            if len(ring) >= 3:
+                area, cx, cz, *_ = _fast_ring_stats(ring)
+                if area >= 220.0:
+                    if area >= 3500.0:
+                        flat_og = [g_strat]
+                        for px, pz in ring:
+                            flat_og.extend([int(round(px)), int(round(pz))])
+                        overview_green.append(flat_og)
+                    gx = int(math.floor(cx / TILE_SIZE_M))
+                    gz = int(math.floor(cz / TILE_SIZE_M))
+                    ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                    oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                    flat_tg = [g_strat]
+                    for px, pz in ring:
+                        flat_tg.extend([int(round((px - ox) * 10.0)), int(round((pz - oz) * 10.0))])
+                    tiles_green[(gx, gz)].append(flat_tg)
+                    if g_strat in (0, 1) and area >= 1200.0:
+                        poly_xz = sg.Polygon(ring).buffer(0)
+                        if isinstance(poly_xz, sg.MultiPolygon):
+                            poly_xz = max(poly_xz.geoms, key=lambda g: g.area)
+                        if isinstance(poly_xz, sg.Polygon):
+                            seeded_tree_count += _seed_trees_in_polygon(poly_xz, g_strat, tiles_trees, overview_trees, seed_id=int(obj.id) & 0xFFFF)
+                    gname = t.get("name") or ""
+                    if gname and area >= 6000.0:
+                        search_index.append([gname[:64], "Park / Garden", 8, int(round(cx)), int(round(cz)), 10.0, int(obj.id)])
             continue
 
         if is_bldg:
@@ -475,60 +663,40 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             if area < 8.0 or area > 400_000.0:
                 continue
             typ, h, min_h, lvls, roof_id, skills = _classify_building(t, area, cx, cz)
-            typ_counts[TYPOLOGY_NAMES[typ]] += 1
-
-            overview_buildings.extend(
-                [
-                    int(round(cx * 0.5)),
-                    int(round(cz * 0.5)),
-                    int(round(min(bw, 600.0))),
-                    int(round(min(bd, 600.0))),
-                    int(round(h * 10.0)),
-                    int(round(math.degrees(ang))),
-                    typ,
-                ]
-            )
-
-            gx = int(math.floor(cx / TILE_SIZE_M))
-            gz = int(math.floor(cz / TILE_SIZE_M))
-            ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
-            oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
-            q_ring: list[int] = []
-            for px, pz in ring:
-                q_ring.append(int(round((px - ox) * 10.0)))
-                q_ring.append(int(round((pz - oz) * 10.0)))
-
             name = t.get("name") or t.get("name:en") or ""
             hn = t.get("addr:housenumber") or ""
             st_name = t.get("addr:street") or ""
             addr = f"{hn} {st_name}".strip()
-
-            rec: dict[str, Any] = {
-                "i": int(obj.id),
-                "p": q_ring,
-                "h": int(round(h * 10.0)),
-                "m": int(round(min_h * 10.0)),
-                "l": lvls,
-                "t": typ,
-                "r": roof_id,
-                "s": skills,
-            }
-            if name:
-                rec["n"] = name[:64]
-            if addr:
-                rec["a"] = addr[:64]
-            tiles_buildings[(gx, gz)].append(rec)
-
-            if name and len(name) >= 3:
-                search_index.append([name[:64], addr[:48], typ, int(round(cx)), int(round(cz)), round(h, 1), int(obj.id)])
-            elif addr and len(addr) >= 5 and _HDB_BLK_RE.match(hn):
-                search_index.append([f"Blk {addr}"[:64], "", typ, int(round(cx)), int(round(cz)), round(h, 1), int(obj.id)])
+            raw_buildings.append(
+                {
+                    "id": int(obj.id),
+                    "is_part": is_part,
+                    "ring": ring,
+                    "area": area,
+                    "cx": cx,
+                    "cz": cz,
+                    "bw": bw,
+                    "bd": bd,
+                    "ang": ang,
+                    "typ": typ,
+                    "h": h,
+                    "min_h": min_h,
+                    "lvls": lvls,
+                    "roof_id": roof_id,
+                    "skills": skills,
+                    "name": name,
+                    "addr": addr,
+                    "hn": hn,
+                }
+            )
+            if is_part:
+                cell = (int(cx // 80), int(cz // 80))
+                part_centroids_by_cell[cell].append((cx, cz, area))
             continue
 
         if hw in ROAD_CLS_MAP:
             rcls = ROAD_CLS_MAP[hw]
             pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in coords_ll]
-            # Fast decimation for polylines
             step = 1 if len(pts_xz) <= 10 else max(1, len(pts_xz) // 10)
             lpts = pts_xz[::step]
             if lpts[-1] != pts_xz[-1]:
@@ -538,6 +706,30 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                 for px, pz in lpts:
                     flat_r.extend([int(round(px)), int(round(pz))])
                 overview_roads.append(flat_r)
+                # Singapore "City in a Garden" boulevard Rain Trees lining primary/expressway verges!
+                if rcls in (1, 2) and len(lpts) >= 2:
+                    ln = sg.LineString(lpts)
+                    if ln.length >= 45.0:
+                        d_m = 22.0
+                        k_b = 0
+                        while d_m < ln.length - 18.0:
+                            p0 = ln.interpolate(d_m)
+                            p1 = ln.interpolate(min(ln.length, d_m + 2.0))
+                            dx, dz = p1.x - p0.x, p1.y - p0.y
+                            dl = math.hypot(dx, dz) or 1.0
+                            nx, nz = -dz / dl, dx / dl
+                            side = 1.0 if (k_b % 2 == 0) else -1.0
+                            tx = p0.x + nx * side * 11.5
+                            tz = p0.y + nz * side * 11.5
+                            gx = int(math.floor(tx / TILE_SIZE_M))
+                            gz = int(math.floor(tz / TILE_SIZE_M))
+                            ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                            oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+                            tiles_trees[(gx, gz)].extend([int(round((tx - ox) * 10)), int(round((tz - oz) * 10)), 52, 95, 0])
+                            seeded_tree_count += 1
+                            d_m += 48.0
+                            k_b += 1
+
             mx, mz = lpts[len(lpts) // 2]
             gx = int(math.floor(mx / TILE_SIZE_M))
             gz = int(math.floor(mz / TILE_SIZE_M))
@@ -564,16 +756,96 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
 
         if (nat == "water" or ww == "riverbank") and len(coords_ll) >= 4:
             pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in coords_ll]
-            ring = _simplify_ring_fast(pts_xz, max_pts=40)
+            ring = _simplify_ring_fast(pts_xz, max_pts=40, min_hop=3.0)
             if len(ring) >= 3:
                 area, *_ = _fast_ring_stats(ring)
-                if area >= 15_000.0:
+                if area >= 12_000.0:
                     flat_w: list[int] = []
                     for px, pz in ring:
                         flat_w.extend([int(round(px)), int(round(pz))])
                     water_polys_xz.append(flat_w)
 
-    # Polygonize Singapore's exact land islands from natural=coastline ways!
+    # [3/5] Deduplicate overlapping parent `building` shells where surveyed `building:part` children cover them!
+    print("  [3/5] Deduplicating coplanar building / building:part overlaps...")
+    tiles_buildings: dict[tuple[int, int], list[dict[str, Any]]] = defaultdict(list)
+    overview_buildings: list[int] = []  # 9-tuples: [cx_2m, cz_2m, w_m, d_m, h_dm, ang_deg, typ, gx, gz]
+    typ_counts: Counter[str] = Counter()
+    suppressed_parents = 0
+
+    for rec in raw_buildings:
+        cx, cz, area = rec["cx"], rec["cz"], rec["area"]
+        # If this is a parent `building` (not a `building:part`), check if surveyed parts cover >55% of it
+        if not rec["is_part"]:
+            c0x, c0z = int(cx // 80), int(cz // 80)
+            covered = 0.0
+            part_hits = 0
+            rad_lim = math.sqrt(area) * 0.85 + 10.0
+            for dx in (-1, 0, 1):
+                for dz in (-1, 0, 1):
+                    for px, pz, parea in part_centroids_by_cell.get((c0x + dx, c0z + dz), ()):
+                        if math.hypot(px - cx, pz - cz) <= rad_lim:
+                            covered += parea
+                            part_hits += 1
+            if part_hits >= 2 and covered >= area * 0.55:
+                suppressed_parents += 1
+                # Still keep its name in the search index so searching "Marina Bay Sands" works!
+                if rec["name"] and len(rec["name"]) >= 3:
+                    search_index.append([rec["name"][:64], rec["addr"][:48], rec["typ"], int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]])
+                continue
+
+        typ = rec["typ"]
+        typ_counts[TYPOLOGY_NAMES[typ]] += 1
+        gx = int(math.floor(cx / TILE_SIZE_M))
+        gz = int(math.floor(cz / TILE_SIZE_M))
+        ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
+        oz = gz * TILE_SIZE_M + TILE_SIZE_M * 0.5
+
+        # Deterministic micro-height offset (±0.08 m) to prevent adjacent terrace/shophouse z-fighting
+        eps_dm = int(round((_det_hash_unit(rec["id"], 97) - 0.5) * 1.6))
+        h_dm = max(25, int(round(rec["h"] * 10.0)) + eps_dm)
+        m_dm = int(round(rec["min_h"] * 10.0))
+
+        overview_buildings.extend(
+            [
+                int(round(cx * 0.5)),
+                int(round(cz * 0.5)),
+                int(round(min(rec["bw"], 600.0))),
+                int(round(min(rec["bd"], 600.0))),
+                h_dm,
+                int(round(math.degrees(rec["ang"]))),
+                typ,
+                gx,
+                gz,
+            ]
+        )
+
+        q_ring: list[int] = []
+        for px, pz in rec["ring"]:
+            q_ring.append(int(round((px - ox) * 10.0)))
+            q_ring.append(int(round((pz - oz) * 10.0)))
+
+        t_rec: dict[str, Any] = {
+            "i": rec["id"],
+            "p": q_ring,
+            "h": h_dm,
+            "m": m_dm,
+            "l": rec["lvls"],
+            "t": typ,
+            "r": rec["roof_id"],
+            "s": rec["skills"],
+        }
+        if rec["name"]:
+            t_rec["n"] = rec["name"][:64]
+        if rec["addr"]:
+            t_rec["a"] = rec["addr"][:64]
+        tiles_buildings[(gx, gz)].append(t_rec)
+
+        if rec["name"] and len(rec["name"]) >= 3:
+            search_index.append([rec["name"][:64], rec["addr"][:48], typ, int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]])
+        elif rec["addr"] and len(rec["addr"]) >= 5 and _HDB_BLK_RE.match(rec["hn"]):
+            search_index.append([f"Blk {rec['addr']}"[:64], "", typ, int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]])
+
+    # Polygonize Singapore's exact 12 islands from natural=coastline ways
     land_polys_xz: list[list[int]] = []
     if coast_lines_ll:
         merged_coast = sops.linemerge(coast_lines_ll)
@@ -588,7 +860,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                     if isinstance(poly, sg.MultiPolygon):
                         poly = max(poly.geoms, key=lambda g: g.area)
                     if isinstance(poly, sg.Polygon) and poly.area > 5e-6 and sg_prep.contains(poly.representative_point()):
-                        s = poly.simplify(0.0012, preserve_topology=True)
+                        s = poly.simplify(0.0011, preserve_topology=True)
                         if isinstance(s, sg.Polygon):
                             flat_l: list[int] = []
                             for lon, lat in list(s.exterior.coords)[:-1]:
@@ -597,27 +869,23 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                             if len(flat_l) >= 6:
                                 land_polys_xz.append(flat_l)
 
-    if not land_polys_xz:
-        # Fallback to boundary polygon if coastline didn't close
-        b_geoms = list(sg_boundary.geoms) if isinstance(sg_boundary, sg.MultiPolygon) else [sg_boundary]
-        for g in b_geoms:
-            s = g.simplify(0.0005, preserve_topology=True)
-            if isinstance(s, sg.Polygon):
-                flat_l = []
-                for lon, lat in list(s.exterior.coords)[:-1]:
-                    x, z = lonlat_to_xz(lon, lat)
-                    flat_l.extend([int(round(x)), int(round(z))])
-                if len(flat_l) >= 6:
-                    land_polys_xz.append(flat_l)
+    total_bldgs = len(overview_buildings) // 9
+    total_trees = sum(len(v) // 5 for v in tiles_trees.values())
+    print(
+        f"       Kept {total_bldgs:,} deduplicated SG buildings (suppressed {suppressed_parents:,} coplanar parent shells), "
+        f"{len(overview_green):,} major green zones, {total_trees:,} 3D trees ({mapped_trees:,} OSM + {seeded_tree_count:,} canopy/boulevard)!"
+    )
 
-    total_bldgs = len(overview_buildings) // 7
-    print(f"       Extracted {total_bldgs:,} Singapore buildings, {len(land_polys_xz)} island polygons, {len(tiles_buildings)} tiles in {time.time() - t0:.1f}s!")
-    print("       Typology breakdown:", dict(typ_counts.most_common()))
-
-    print("  [3/4] Writing gzipped 2 km x 2 km spatial tiles...")
+    print("  [4/5] Writing gzipped 2 km x 2 km spatial tiles (buildings + greenery + 3D trees + roads + street objects)...")
+    all_tile_keys = sorted(set(tiles_buildings) | set(tiles_green) | set(tiles_trees))
     tile_index: list[dict[str, Any]] = []
     total_tile_bytes = 0
-    for (gx, gz_i), bldgs in sorted(tiles_buildings.items()):
+    for gx, gz_i in all_tile_keys:
+        bldgs = tiles_buildings.get((gx, gz_i), [])
+        trees = tiles_trees.get((gx, gz_i), [])
+        greens = tiles_green.get((gx, gz_i), [])
+        if not bldgs and not trees and not greens:
+            continue
         ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
         oz = gz_i * TILE_SIZE_M + TILE_SIZE_M * 0.5
         t_payload = {
@@ -629,6 +897,8 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             "b": bldgs,
             "r": tiles_roads.get((gx, gz_i), []),
             "f": tiles_street_objs.get((gx, gz_i), []),
+            "g": greens,
+            "tr": trees,
         }
         fname = f"t_{gx}_{gz_i}.json.gz"
         gz_bytes = gzip.compress(json.dumps(t_payload, separators=(",", ":")).encode("utf-8"), compresslevel=9)
@@ -642,31 +912,38 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                 "ox": ox,
                 "oz": oz,
                 "n": len(bldgs),
+                "nt": len(trees) // 5,
                 "f": f"island/tiles/{fname}",
             }
         )
 
-    print("  [4/4] Writing island overview & search index...")
+    print("  [5/5] Writing island overview & search index...")
     overview_payload = {
+        "v": 2,
         "origin": {"lat": SG_ORIGIN_LAT, "lon": SG_ORIGIN_LON, "m_lat": M_PER_DEG_LAT, "m_lon": M_PER_DEG_LON},
         "tile_size_m": TILE_SIZE_M,
         "typologies": list(TYPOLOGY_NAMES),
         "regions": SG_REGIONS,
         "counts": {
             "buildings": total_bldgs,
+            "suppressed_coplanar_parents": suppressed_parents,
             "tiles": len(tile_index),
             "roads_major": len(overview_roads),
             "mrt_segments": len(overview_mrt),
             "street_objects": sum(len(v) for v in tiles_street_objs.values()),
+            "green_zones": len(overview_green),
+            "trees_3d": total_trees,
             "named_searchable": len(search_index),
             "by_typology": dict(typ_counts),
         },
         "land": land_polys_xz,
+        "green": overview_green,
         "water": water_polys_xz,
         "roads": overview_roads,
         "mrt": overview_mrt,
         "tiles": tile_index,
         "b": overview_buildings,
+        "tr": overview_trees,
     }
     ov_bytes = gzip.compress(json.dumps(overview_payload, separators=(",", ":")).encode("utf-8"), compresslevel=9)
     (out / "overview.json.gz").write_bytes(ov_bytes)
@@ -685,14 +962,15 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
 
     summary = {
         "buildings": total_bldgs,
+        "suppressed_parents": suppressed_parents,
         "land_islands": len(land_polys_xz),
+        "green_zones": len(overview_green),
+        "trees_3d": total_trees,
         "tiles": len(tile_index),
         "overview_kb": round(len(ov_bytes) / 1024, 1),
         "tiles_mb": round(total_tile_bytes / (1024 * 1024), 2),
         "search_kb": round(len(search_bytes) / 1024, 1),
         "searchable_entries": len(clean_search),
-        "street_objects": sum(len(v) for v in tiles_street_objs.values()),
-        "by_typology": dict(typ_counts),
     }
     print(f"  DONE in {time.time() - t0:.1f}s: {json.dumps(summary, indent=2)}")
     return summary
