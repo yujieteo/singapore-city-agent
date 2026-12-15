@@ -57,6 +57,7 @@ uv run python scripts/export_all_assets.py
 - `src/sgcity/agents.py`: Google Gemini Interactions API builder loop (with plan gate and headless 2×2 renders), two-stage Visual Refinement (Critic → Coder → stateless Judge), shuffled VLM ranking evaluator, and CLI harness orchestrator.
 - `src/sgcity/evolving.py`: AST candidate extractor + all 3 independent acceptance gates (canonical 4-storey host function test, static AST form check, replay swap check).
 - `src/sgcity/streets.py`: Deterministic OSM road layer generator + 16 parametric Singapore street-furniture generators.
+- `web/`: Complete zero-dependency TypeScript + WebGL2 full-island 3D renderer and mobile-TBDR optimization engine (`web/src/sgcity/reticulate.ts`, `web/src/entry/sgcity-worker.ts`, `web/src/sgcity/map3d.ts`, `web/src/sgcity/webgl.ts`, `web/src/entry/sgcity.ts`, plus `web/tests/reticulate.test.ts`): 20-byte quantized tile meshes, 20-byte quantized GPU-instanced Strong+Refinement architectural & street-object kits (`-37.5%` VRAM), indexed 20-vertex cube EBO (`-33.3%` vertex invocations), adaptive `175 m` street-zoom hardware `sampler2DShadow` PCF shadows, front-to-back TBDR Early-Z sorting, parallel Web Worker pool, `SGT5` binary tile streaming, and 6 analytic `fwidth()` anti-aliased facade shaders covering all 12 Singapore building typologies.
 - `buildings/`: Standalone `spec.json` + `building.py` + exported `urdf/` for all 16 Singapore buildings.
 
 ## License

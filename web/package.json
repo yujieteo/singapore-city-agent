@@ -1,0 +1,12 @@
+{
+  "name": "singapore-city-agent-web",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency WebGL2 3D full-island Singapore renderer & mobile-TBDR optimization engine",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bunx --bun tsc --noEmit",
+    "build": "bun build src/entry/sgcity.ts --outdir dist --target browser --minify && bun build src/entry/sgcity-worker.ts --outdir dist --target browser --minify"
+  }
+}
