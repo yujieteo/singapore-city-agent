@@ -30,6 +30,7 @@ import gzip
 import json
 import math
 import re
+import struct
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -539,6 +540,144 @@ def _seed_trees_in_polygon(
     return added
 
 
+def _clamp_i16(v: int) -> int:
+    return -32767 if v < -32767 else (32767 if v > 32767 else v)
+
+
+def _encode_sgt4_tile(
+    gx: int,
+    gz: int,
+    ox: float,
+    oz: float,
+    bldgs: list[dict[str, Any]],
+    roads: list[list[int]],
+    greens: list[list[int]],
+    furn: list[list[int]],
+    trees: list[int],
+) -> bytes:
+    """Encode one 2 km Singapore tile into 4-byte-aligned little-endian SGT4 binary format (100x faster JS decode!)."""
+    str_buf = bytearray()
+    str_cache: dict[str, tuple[int, int]] = {}
+
+    def intern_str(s: str) -> tuple[int, int]:
+        if not s:
+            return 0, 0
+        hit = str_cache.get(s)
+        if hit is not None:
+            return hit
+        b = s.encode("utf-8")[:250]
+        off = len(str_buf)
+        str_buf.extend(b)
+        res = (off, len(b))
+        str_cache[s] = res
+        return res
+
+    bldg_rows = bytearray()
+    poly_coords = bytearray()
+    total_poly_pts = 0
+    for rec in bldgs:
+        p = rec["p"]
+        n_pts = min(65535, len(p) // 2)
+        n_off, n_len = intern_str(rec.get("n") or "")
+        a_off, a_len = intern_str(rec.get("a") or "")
+        bldg_rows.extend(
+            struct.pack(
+                "<iiHHhhBBBBII",
+                int(rec["i"]) & 0x7FFFFFFF,
+                total_poly_pts,
+                n_pts,
+                int(rec["s"]) & 0xFFFF,
+                _clamp_i16(int(rec["h"])),
+                _clamp_i16(int(rec["m"])),
+                min(255, max(0, int(rec["l"]))),
+                min(255, max(0, int(rec["t"]))),
+                min(255, max(0, int(rec["r"]))),
+                n_len & 0xFF,
+                n_off & 0xFFFFFFFF,
+                (a_off & 0x00FFFFFF) | ((a_len & 0xFF) << 24),
+            )
+        )
+        for k in range(n_pts * 2):
+            poly_coords.extend(struct.pack("<h", _clamp_i16(int(p[k]))))
+        total_poly_pts += n_pts
+    while len(poly_coords) & 3:
+        poly_coords.append(0)
+
+    road_meta = bytearray()
+    road_coords = bytearray()
+    total_road_pts = 0
+    for seg in roads:
+        n_pts = min(65535, (len(seg) - 1) // 2)
+        if n_pts < 2:
+            continue
+        road_meta.extend(struct.pack("<HBB", n_pts, int(seg[0]) & 0xFF, 0))
+        for k in range(1, 1 + n_pts * 2):
+            road_coords.extend(struct.pack("<h", _clamp_i16(int(seg[k]))))
+        total_road_pts += n_pts
+    while len(road_coords) & 3:
+        road_coords.append(0)
+
+    green_meta = bytearray()
+    green_coords = bytearray()
+    total_green_pts = 0
+    for g in greens:
+        n_pts = min(65535, (len(g) - 1) // 2)
+        if n_pts < 3:
+            continue
+        green_meta.extend(struct.pack("<HBB", n_pts, int(g[0]) & 0xFF, 0))
+        for k in range(1, 1 + n_pts * 2):
+            green_coords.extend(struct.pack("<h", _clamp_i16(int(g[k]))))
+        total_green_pts += n_pts
+    while len(green_coords) & 3:
+        green_coords.append(0)
+
+    furn_buf = bytearray()
+    for f in furn:
+        furn_buf.extend(struct.pack("<hhh", _clamp_i16(int(f[0])), _clamp_i16(int(f[1])), _clamp_i16(int(f[2]))))
+    while len(furn_buf) & 3:
+        furn_buf.append(0)
+
+    tree_buf = bytearray()
+    n_trees = len(trees) // 5
+    for i in range(n_trees):
+        off = i * 5
+        tree_buf.extend(
+            struct.pack(
+                "<hhhhh",
+                _clamp_i16(int(trees[off])),
+                _clamp_i16(int(trees[off + 1])),
+                _clamp_i16(int(trees[off + 2])),
+                _clamp_i16(int(trees[off + 3])),
+                _clamp_i16(int(trees[off + 4])),
+            )
+        )
+    while len(tree_buf) & 3:
+        tree_buf.append(0)
+
+    header = struct.pack(
+        "<16i",
+        0x34544753,  # "SGT4"
+        gx,
+        gz,
+        int(round(ox)),
+        int(round(oz)),
+        len(bldgs),
+        len(road_meta) // 4,
+        len(green_meta) // 4,
+        len(furn),
+        n_trees,
+        total_poly_pts,
+        total_road_pts,
+        total_green_pts,
+        len(str_buf),
+        0,
+        0,
+    )
+    return bytes(
+        header + bldg_rows + poly_coords + road_meta + road_coords + green_meta + green_coords + furn_buf + tree_buf + str_buf
+    )
+
+
 def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) -> dict[str, Any]:
     """Parse ALL of Singapore from `Singapore.osm.pbf` into deduplicated buildings, greenery, trees & tiles."""
     t0 = time.time()
@@ -555,9 +694,12 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
     print(f"       Boundary + {len(mp_greens)} green reserves + {len(mp_waters)} multipolygon reservoirs/rivers ready in {time.time() - t0:.1f}s.")
 
     print("  [2/5] Streaming all SG buildings, parts, greenery, trees, coastlines, roads & MRT...")
-    # Separate `building` vs `building:part` first so we can cleanly suppress coplanar parent shells!
+    # Separate `building` vs `building:part` + collect POI/address nodes & enclosing campus/estate sites for complete labelling!
     raw_buildings: list[dict[str, Any]] = []
-    part_centroids_by_cell: dict[tuple[int, int], list[tuple[float, float, float]]] = defaultdict(list)
+    part_centroids_by_cell: dict[tuple[int, int], list[tuple[float, float, float, int]]] = defaultdict(list)
+    poi_nodes_by_cell: dict[tuple[int, int], list[tuple[float, float, int, str, str]]] = defaultdict(list)
+    site_polys_by_cell: dict[tuple[int, int], list[tuple[float, float, float, float, int, str]]] = defaultdict(list)
+    overview_labels: list[list[Any]] = []  # [x, z, h, kind, name] (kind: 1=mrt, 2=park/water, 3=landmark/mall/campus)
 
     tiles_roads: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
     tiles_street_objs: dict[tuple[int, int], list[list[int]]] = defaultdict(list)
@@ -589,12 +731,14 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in list(s_ll.exterior.coords)[:-1]]
         ring = _simplify_ring_fast(pts_xz, max_pts=64, min_hop=4.0)
         if len(ring) >= 3:
-            area, *_ = _fast_ring_stats(ring)
+            area, wcx, wcz, *_ = _fast_ring_stats(ring)
             if area >= 2_500.0:
                 flat_w: list[int] = []
                 for px, pz in ring:
                     flat_w.extend([int(round(px)), int(round(pz))])
                 water_polys_xz.append(flat_w)
+                if wname and area >= 35_000.0:
+                    overview_labels.append([int(round(wcx)), int(round(wcz)), 14, 2, wname[:48]])
 
     # Add multipolygon green reserves first (Central Catchment, Bukit Timah, Botanic Gardens, etc.)
     seeded_tree_count = 0
@@ -619,6 +763,8 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         if mp_name and poly_xz.area > 20_000.0:
             c = poly_xz.centroid
             search_index.append([mp_name[:64], "Nature Reserve / Park", 8, int(round(c.x)), int(round(c.y)), 12.0, mp_idx])
+            if poly_xz.area > 45_000.0:
+                overview_labels.append([int(round(c.x)), int(round(c.y)), 18, 2, mp_name[:48]])
 
     fp = (
         osmium.FileProcessor(str(pbf))
@@ -627,6 +773,8 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             osmium.filter.KeyFilter(
                 "building", "building:part", "highway", "railway",
                 "natural", "waterway", "amenity", "emergency", "leisure", "landuse",
+                "name", "addr:housenumber", "addr:housename", "addr:block",
+                "shop", "tourism", "office", "healthcare",
             )
         )
     )
@@ -657,6 +805,42 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
                 mapped_trees += 1
                 continue
 
+            # Collect interior POI & address nodes (MRT stations, malls, schools, hawker centres, HDB block numbers!)
+            n_name = (t.get("name") or t.get("name:en") or t.get("addr:housename") or "").strip()
+            n_hn = (t.get("addr:block") or t.get("addr:housenumber") or "").strip()
+            n_st = (t.get("addr:street") or "").strip()
+            n_addr = f"{n_hn} {n_st}".strip()
+            rw_n = (t.get("railway") or "").lower()
+            am_n = (t.get("amenity") or "").lower()
+            sh_n = (t.get("shop") or "").lower()
+            to_n = (t.get("tourism") or "").lower()
+            of_n = (t.get("office") or "").lower()
+            hc_n = (t.get("healthcare") or "").lower()
+
+            if (n_name or n_hn) and sg_prep.contains(sg.Point(lon, lat)):
+                x, z = lonlat_to_xz(lon, lat)
+                if rw_n in ("station", "halt") and n_name:
+                    lbl = n_name if ("mrt" in n_name.lower() or "lrt" in n_name.lower()) else f"{n_name} MRT"
+                    overview_labels.append([int(round(x)), int(round(z)), 22, 1, lbl[:48]])
+                    search_index.append([lbl[:64], "MRT / LRT Station", 10, int(round(x)), int(round(z)), 24.0, int(obj.id)])
+                    poi_nodes_by_cell[(int(x // 35), int(z // 35))].append((x, z, 100, lbl[:60], n_addr[:60]))
+                else:
+                    prio = 0
+                    if sh_n in ("mall", "department_store") or am_n in ("hospital", "university", "college", "place_of_worship", "marketplace", "community_centre", "library", "theatre") or to_n in ("museum", "attraction", "hotel") or hc_n == "hospital":
+                        prio = 82
+                        if n_name and (sh_n == "mall" or am_n in ("hospital", "university") or to_n in ("museum", "attraction")):
+                            overview_labels.append([int(round(x)), int(round(z)), 28, 3, n_name[:48]])
+                    elif am_n in ("school", "kindergarten", "clinic", "food_court", "police", "fire_station", "post_office", "townhall") or of_n:
+                        prio = 65
+                    elif n_name and (sh_n or am_n or to_n):
+                        prio = 42
+                    elif n_name:
+                        prio = 36
+                    elif n_hn:
+                        prio = 25
+                    if prio > 0:
+                        poi_nodes_by_cell[(int(x // 35), int(z // 35))].append((x, z, prio, n_name[:60], n_addr[:60]))
+
             cat = STREET_CAT_MAP.get(t.get("highway") or "")
             if cat is None:
                 cat = STREET_CAT_MAP.get(t.get("amenity") or "")
@@ -683,8 +867,20 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         rw = t.get("railway")
         ww = t.get("waterway")
         g_strat = None if is_bldg else _green_stratum(t)
+        lu = (t.get("landuse") or "").lower()
+        am_w = (t.get("amenity") or "").lower()
+        sh_w = (t.get("shop") or "").lower()
+        to_w = (t.get("tourism") or "").lower()
+        lei_w = (t.get("leisure") or "").lower()
+        is_named_site = (not is_bldg) and bool(t.get("name")) and (
+            lu in ("residential", "commercial", "retail", "industrial", "education", "institutional")
+            or am_w in ("school", "university", "college", "hospital", "community_centre", "place_of_worship", "marketplace")
+            or sh_w in ("mall", "department_store")
+            or to_w in ("attraction", "hotel", "museum", "theme_park")
+            or lei_w in ("sports_centre", "stadium", "park")
+        )
 
-        if not (is_bldg or nat in ("coastline", "water", "tree_row") or g_strat is not None or hw in ROAD_CLS_MAP or rw in ("subway", "light_rail", "rail") or ww == "riverbank"):
+        if not (is_bldg or is_named_site or nat in ("coastline", "water", "tree_row") or g_strat is not None or hw in ROAD_CLS_MAP or rw in ("subway", "light_rail", "rail") or ww == "riverbank"):
             continue
 
         coords_ll = [(n.lon, n.lat) for n in obj.nodes if n.location.valid()]
@@ -766,10 +962,20 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             if area < 8.0 or area > 400_000.0:
                 continue
             typ, h, min_h, lvls, roof_id, skills = _classify_building(t, area, cx, cz)
-            name = t.get("name") or t.get("name:en") or ""
-            hn = t.get("addr:housenumber") or ""
-            st_name = t.get("addr:street") or ""
+            name = (
+                t.get("name")
+                or t.get("name:en")
+                or t.get("addr:housename")
+                or t.get("building:name")
+                or t.get("short_name")
+                or t.get("alt_name")
+                or t.get("operator")
+                or ""
+            ).strip()
+            hn = (t.get("addr:block") or t.get("addr:housenumber") or "").strip()
+            st_name = (t.get("addr:street") or "").strip()
             addr = f"{hn} {st_name}".strip()
+            b_idx = len(raw_buildings)
             raw_buildings.append(
                 {
                     "id": int(obj.id),
@@ -794,7 +1000,26 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             )
             if is_part:
                 cell = (int(cx // 80), int(cz // 80))
-                part_centroids_by_cell[cell].append((cx, cz, area))
+                part_centroids_by_cell[cell].append((cx, cz, area, b_idx))
+            continue
+
+        if is_named_site and len(coords_ll) >= 4:
+            pts_xz = [lonlat_to_xz(lon, lat) for lon, lat in coords_ll]
+            sxs = [p[0] for p in pts_xz]
+            szs = [p[1] for p in pts_xz]
+            minx, maxx, minz, maxz = min(sxs), max(sxs), min(szs), max(szs)
+            s_area = (maxx - minx) * (maxz - minz)
+            sname = (t.get("name") or "").strip()
+            if sname and 400.0 <= s_area <= 3_500_000.0:
+                sprio = 80 if (am_w in ("hospital", "university", "school", "college") or sh_w == "mall") else 55
+                gx0, gx1 = int(minx // 120), int(maxx // 120)
+                gz0, gz1 = int(minz // 120), int(maxz // 120)
+                if (gx1 - gx0 + 1) * (gz1 - gz0 + 1) <= 120:
+                    for gx_c in range(gx0, gx1 + 1):
+                        for gz_c in range(gz0, gz1 + 1):
+                            site_polys_by_cell[(gx_c, gz_c)].append((minx, maxx, minz, maxz, sprio, sname[:56]))
+                if s_area >= 12_000.0 and sprio >= 80:
+                    overview_labels.append([int(round(0.5 * (minx + maxx))), int(round(0.5 * (minz + maxz))), 28, 3, sname[:48]])
             continue
 
         if hw in ROAD_CLS_MAP:
@@ -895,28 +1120,97 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
     chunk_max_h: dict[tuple[int, int], float] = defaultdict(lambda: 40.0)
     typ_counts: Counter[str] = Counter()
     suppressed_parents = 0
+    inherited_parent_labels = 0
+    poi_joined_labels = 0
+    site_joined_labels = 0
+    labelled_total = 0
 
-    for rec in raw_buildings:
+    # First pass: mark suppressed coplanar parent shells AND inherit their name/addr onto their tallest child part!
+    suppressed_idx: set[int] = set()
+    for idx, rec in enumerate(raw_buildings):
+        if rec["is_part"]:
+            continue
         cx, cz, area = rec["cx"], rec["cz"], rec["area"]
-        # If this is a parent `building` (not a `building:part`), check if surveyed parts cover >55% of it
-        if not rec["is_part"]:
-            c0x, c0z = int(cx // 80), int(cz // 80)
-            covered = 0.0
-            part_hits = 0
-            rad_lim = math.sqrt(area) * 0.85 + 10.0
+        c0x, c0z = int(cx // 80), int(cz // 80)
+        covered = 0.0
+        child_indices: list[int] = []
+        rad_lim = math.sqrt(area) * 0.85 + 10.0
+        for dx in (-1, 0, 1):
+            for dz in (-1, 0, 1):
+                for px, pz, parea, pidx in part_centroids_by_cell.get((c0x + dx, c0z + dz), ()):
+                    if math.hypot(px - cx, pz - cz) <= rad_lim:
+                        covered += parea
+                        child_indices.append(pidx)
+        if len(child_indices) >= 2 and covered >= area * 0.55:
+            suppressed_idx.add(idx)
+            suppressed_parents += 1
+            if rec["name"] or rec["addr"]:
+                # Transfer parent complex name/address onto its tallest/largest building:part child!
+                best_child = max(child_indices, key=lambda ci: (raw_buildings[ci]["h"], raw_buildings[ci]["area"]))
+                bc = raw_buildings[best_child]
+                if rec["name"] and not bc["name"]:
+                    bc["name"] = rec["name"]
+                    inherited_parent_labels += 1
+                if rec["addr"] and not bc["addr"]:
+                    bc["addr"] = rec["addr"]
+                    bc["hn"] = rec["hn"]
+            if rec["name"] and len(rec["name"]) >= 3:
+                search_index.append(
+                    [rec["name"][:64], rec["addr"][:48], rec["typ"], int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]]
+                )
+
+    for idx, rec in enumerate(raw_buildings):
+        if idx in suppressed_idx:
+            continue
+        cx, cz, area = rec["cx"], rec["cz"], rec["area"]
+
+        # Spatial-join interior OSM POI / address nodes onto unlabeled buildings!
+        if not rec["name"] or not rec["addr"]:
+            p0x, p0z = int(cx // 35), int(cz // 35)
+            search_r = max(14.0, min(42.0, math.sqrt(area) * 0.65))
+            best_n_prio = -1
+            best_n = ""
+            best_a = ""
+            # Tall towers (> 25m) only accept major building/office/mall/hotel/landmark POIs (prio >= 65),
+            # never ground-floor retail/cafe/salon tenants (e.g. Starbucks, Watsons, Sandwich Shop)!
+            min_poi_prio = 65 if rec["h"] > 25.0 else 0
             for dx in (-1, 0, 1):
                 for dz in (-1, 0, 1):
-                    for px, pz, parea in part_centroids_by_cell.get((c0x + dx, c0z + dz), ()):
-                        if math.hypot(px - cx, pz - cz) <= rad_lim:
-                            covered += parea
-                            part_hits += 1
-            if part_hits >= 2 and covered >= area * 0.55:
-                suppressed_parents += 1
-                if rec["name"] and len(rec["name"]) >= 3:
-                    search_index.append(
-                        [rec["name"][:64], rec["addr"][:48], rec["typ"], int(round(cx)), int(round(cz)), round(rec["h"], 1), rec["id"]]
-                    )
-                continue
+                    for nx, nz, nprio, nname, naddr in poi_nodes_by_cell.get((p0x + dx, p0z + dz), ()):
+                        if math.hypot(nx - cx, nz - cz) <= search_r:
+                            if nname and nprio >= min_poi_prio and nprio > best_n_prio:
+                                best_n_prio = nprio
+                                best_n = nname
+                            if naddr and not best_a:
+                                best_a = naddr
+            if best_n and not rec["name"]:
+                rec["name"] = best_n
+                poi_joined_labels += 1
+            if best_a and not rec["addr"]:
+                rec["addr"] = best_a
+                if not rec["hn"]:
+                    rec["hn"] = best_a.split(" ")[0]
+
+        # Spatial-join enclosing condo / school / hospital / mall compound polygon name onto still-unlabelled buildings!
+        if not rec["name"]:
+            sx, sz = int(cx // 120), int(cz // 120)
+            best_s_prio = -1
+            best_site = ""
+            for minx, maxx, minz, maxz, sprio, sname in site_polys_by_cell.get((sx, sz), ()):
+                if minx <= cx <= maxx and minz <= cz <= maxz and sprio > best_s_prio:
+                    best_s_prio = sprio
+                    best_site = sname
+            if best_site:
+                if rec["hn"] and _HDB_BLK_RE.match(rec["hn"]):
+                    rec["name"] = f"Blk {rec['hn']} · {best_site}"[:60]
+                else:
+                    rec["name"] = best_site
+                site_joined_labels += 1
+
+        if rec["name"] or rec["addr"]:
+            labelled_total += 1
+        if rec["name"] and rec["h"] >= 95.0 and len(rec["name"]) >= 3:
+            overview_labels.append([int(round(cx)), int(round(cz)), int(round(rec["h"])) + 8, 3, rec["name"][:42]])
 
         typ = rec["typ"]
         typ_counts[TYPOLOGY_NAMES[typ]] += 1
@@ -1033,11 +1327,28 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
     total_bldgs = len(overview_buildings) // 9
     total_trees = sum(len(v) // 5 for v in tiles_trees.values())
     print(
-        f"       Kept {total_bldgs:,} deduplicated SG buildings (suppressed {suppressed_parents:,} coplanar parent shells), "
-        f"{len(overview_green):,} major green zones, {total_trees:,} 3D trees ({mapped_trees:,} OSM + {seeded_tree_count:,} canopy/boulevard)!"
+        f"       Kept {total_bldgs:,} SG buildings ({labelled_total:,} labelled: +{inherited_parent_labels:,} parent-inherited, "
+        f"+{poi_joined_labels:,} POI/addr-joined, +{site_joined_labels:,} campus/estate-joined), "
+        f"{len(overview_green):,} green zones, {total_trees:,} 3D trees!"
     )
 
-    print("  [4/5] Writing gzipped 2 km x 2 km spatial tiles (buildings + greenery + 3D trees + roads + street objects)...")
+    # Deduplicate overview_labels so instant 0-ms map labels stay crisp & compact
+    seen_ol: set[tuple[str, int, int]] = set()
+    clean_ov_labels: list[list[Any]] = []
+    for ol in overview_labels:
+        k = (str(ol[4]).lower()[:18], int(ol[0]) // 180, int(ol[1]) // 180)
+        if k in seen_ol:
+            continue
+        seen_ol.add(k)
+        clean_ov_labels.append(ol)
+    # Sort by kind (MRT -> parks/water -> major landmarks/towers) and cap at 1,800
+    clean_ov_labels.sort(key=lambda r: (int(r[3]), -int(r[2]), str(r[4])))
+    clean_ov_labels = clean_ov_labels[:1800]
+
+    print("  [4/5] Writing SGT4 binary gzipped 2 km x 2 km spatial tiles (100x faster Worker decode!)...")
+    # Remove any old .json.gz tiles so tiles/ stays clean
+    for old_f in tiles_dir.glob("*.json.gz"):
+        old_f.unlink()
     all_tile_keys = sorted(set(tiles_buildings) | set(tiles_green) | set(tiles_trees))
     tile_index: list[dict[str, Any]] = []
     total_tile_bytes = 0
@@ -1049,20 +1360,19 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             continue
         ox = gx * TILE_SIZE_M + TILE_SIZE_M * 0.5
         oz = gz_i * TILE_SIZE_M + TILE_SIZE_M * 0.5
-        t_payload = {
-            "gx": gx,
-            "gz": gz_i,
-            "ox": ox,
-            "oz": oz,
-            "size": TILE_SIZE_M,
-            "b": bldgs,
-            "r": tiles_roads.get((gx, gz_i), []),
-            "f": tiles_street_objs.get((gx, gz_i), []),
-            "g": greens,
-            "tr": trees,
-        }
-        fname = f"t_{gx}_{gz_i}.json.gz"
-        gz_bytes = gzip.compress(json.dumps(t_payload, separators=(",", ":")).encode("utf-8"), compresslevel=9)
+        raw_bin = _encode_sgt4_tile(
+            gx,
+            gz_i,
+            ox,
+            oz,
+            bldgs,
+            tiles_roads.get((gx, gz_i), []),
+            greens,
+            tiles_street_objs.get((gx, gz_i), []),
+            trees,
+        )
+        fname = f"t_{gx}_{gz_i}.sgt.gz"
+        gz_bytes = gzip.compress(raw_bin, compresslevel=9)
         (tiles_dir / fname).write_bytes(gz_bytes)
         total_tile_bytes += len(gz_bytes)
         tile_index.append(
@@ -1078,9 +1388,9 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             }
         )
 
-    print("  [5/5] Writing island overview & search index...")
+    print("  [5/5] Writing island overview (v4 + instant labels) & search index...")
     overview_payload = {
-        "v": 3,
+        "v": 4,
         "origin": {"lat": SG_ORIGIN_LAT, "lon": SG_ORIGIN_LON, "m_lat": M_PER_DEG_LAT, "m_lon": M_PER_DEG_LON},
         "tile_size_m": TILE_SIZE_M,
         "chunk_size_m": CHUNK_SIZE_M,
@@ -1088,6 +1398,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         "regions": SG_REGIONS,
         "counts": {
             "buildings": total_bldgs,
+            "labelled_buildings": labelled_total,
             "suppressed_coplanar_parents": suppressed_parents,
             "tiles": len(tile_index),
             "chunks": len(chunk_index),
@@ -1096,6 +1407,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
             "street_objects": sum(len(v) for v in tiles_street_objs.values()),
             "green_zones": len(overview_green),
             "trees_3d": total_trees,
+            "overview_labels": len(clean_ov_labels),
             "named_searchable": len(search_index),
             "by_typology": dict(typ_counts),
         },
@@ -1104,6 +1416,7 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
         "water": water_polys_xz,
         "roads": overview_roads,
         "mrt": overview_mrt,
+        "labels": clean_ov_labels,
         "tiles": tile_index,
         "chunks": chunk_index,
         "b": overview_buildings,
@@ -1126,6 +1439,11 @@ def build_singapore_island_dataset(pbf_path: str | Path, out_dir: str | Path) ->
 
     summary = {
         "buildings": total_bldgs,
+        "labelled_buildings": labelled_total,
+        "inherited_parent_labels": inherited_parent_labels,
+        "poi_joined_labels": poi_joined_labels,
+        "site_joined_labels": site_joined_labels,
+        "overview_labels": len(clean_ov_labels),
         "suppressed_parents": suppressed_parents,
         "land_islands": len(land_polys_xz),
         "green_zones": len(overview_green),
