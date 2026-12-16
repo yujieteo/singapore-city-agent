@@ -21,6 +21,7 @@ from bsdk_v4 import (
     SiteSpec,
     StoreyBand,
     assemble,
+    export_sgb2_bundle,
     export_webgl_bundle,
     geometry as gm,
     place_into,
@@ -259,9 +260,11 @@ def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     buildings_dir = repo_root / "buildings"
     web_dir = repo_root / "web_data"
-    if web_dir.exists():
-        shutil.rmtree(web_dir)
     web_dir.mkdir(parents=True, exist_ok=True)
+    for sub in ("models", "code", "hierarchy", "skills", "comparisons", "streets"):
+        sp = web_dir / sub
+        if sp.exists():
+            shutil.rmtree(sp)
 
     osm_cache = Path("/Users/yj/.gemini/antigravity/brain/d80fb02f-75ab-47b5-9bba-b301041cb4a3/scratch/osm_sg_targets.json")
     print("1. Writing 16 OSM-grounded Singapore building programs...")
@@ -280,8 +283,18 @@ def main() -> int:
             return 1
         b = res.building
         compiled[bid] = b
-        out_gz = web_dir / "models" / f"{bid}.bld.json.gz"
-        meta = export_webgl_bundle(b, out_gz)
+        out_gz = web_dir / "models" / f"{bid}.sgb.gz"
+        meta = export_sgb2_bundle(b, out_gz)
+        # Split heavy building.py + spec.json out of manifest.json into lazy-loaded code/<id>.json.gz!
+        code_gz = web_dir / "code" / f"{bid}.json.gz"
+        code_gz.parent.mkdir(parents=True, exist_ok=True)
+        import gzip as _gzip
+        code_payload = {
+            "id": bid,
+            "code": p.read_text(encoding="utf-8"),
+            "spec": json.loads((p.parent / "spec.json").read_text(encoding="utf-8")),
+        }
+        code_gz.write_bytes(_gzip.compress(json.dumps(code_payload, separators=(",", ":")).encode("utf-8"), compresslevel=9))
         db = round(shape_diversity_building(b), 2)
         art = articulation_success_rate(b)
         bm = BUILDING_META[bid]
@@ -305,18 +318,19 @@ def main() -> int:
                 "footprint_m2": round(b.spec.site.area, 1),
                 "parts": meta["parts"],
                 "joints": meta["joints"],
+                "vertices": meta["vertices"],
                 "triangles": meta["triangles"],
+                "max_err_mm": meta["max_err_mm"],
                 "bytes_gz": meta["bytes_gz"],
                 "shape_diversity_Db": db,
                 "articulation_ok": art,
-                "file": f"models/{bid}.bld.json.gz",
-                "code": p.read_text(encoding="utf-8"),
-                "spec": json.loads((p.parent / "spec.json").read_text(encoding="utf-8")),
+                "file": f"models/{bid}.sgb.gz",
+                "code_file": f"code/{bid}.json.gz",
             }
         )
         print(
             f"  [OK] {bid:22s} | {meta['parts']:3d} parts | {meta['joints']:2d} joints | "
-            f"{meta['triangles']:6d} tris | Db={db:5.2f} | {meta['bytes_gz']/1024:5.1f} KB"
+            f"{meta['vertices']:5d}v / {meta['triangles']:5d}t | err={meta['max_err_mm']:.3f}mm | {meta['bytes_gz']/1024:5.1f} KB"
         )
 
     set_gamma = round(shape_diversity_set(list(compiled.values())), 2)
@@ -338,8 +352,8 @@ def main() -> int:
         ),
     ):
         d_bldg = builder_fn(compiled)
-        out_gz = web_dir / "models" / f"{d_id}.bld.json.gz"
-        meta = export_webgl_bundle(d_bldg, out_gz)
+        out_gz = web_dir / "models" / f"{d_id}.sgb.gz"
+        meta = export_sgb2_bundle(d_bldg, out_gz)
         district_entries.append(
             {
                 "id": d_id,
@@ -348,9 +362,10 @@ def main() -> int:
                 "summary": desc,
                 "parts": meta["parts"],
                 "joints": meta["joints"],
+                "vertices": meta["vertices"],
                 "triangles": meta["triangles"],
                 "bytes_gz": meta["bytes_gz"],
-                "file": f"models/{d_id}.bld.json.gz",
+                "file": f"models/{d_id}.sgb.gz",
             }
         )
         print(f"  [OK] {d_id:22s} | {meta['parts']:3d} parts | {meta['joints']:2d} joints | {meta['bytes_gz']/1024:5.1f} KB")
@@ -368,8 +383,8 @@ def main() -> int:
     ]
     hierarchy_entries: list[dict[str, Any]] = []
     for key, label, stage_src, caption, opts in hierarchy_stages:
-        out_gz = web_dir / "hierarchy" / f"shophouse_{key}.bld.json.gz"
-        meta = export_webgl_bundle(
+        out_gz = web_dir / "hierarchy" / f"shophouse_{key}.sgb.gz"
+        meta = export_sgb2_bundle(
             sh,
             out_gz,
             max_level=opts.get("max_level"),
@@ -385,7 +400,7 @@ def main() -> int:
                 "parts": meta["parts"],
                 "joints": meta["joints"],
                 "triangles": meta["triangles"],
-                "file": f"hierarchy/shophouse_{key}.bld.json.gz",
+                "file": f"hierarchy/shophouse_{key}.sgb.gz",
             }
         )
 
@@ -410,8 +425,8 @@ def main() -> int:
         host = make_synthetic_host_building()
         smeta["fn"](host, **smeta["smoke_kwargs"])
         host.build_shells()
-        out_gz = web_dir / "skills" / f"{sname}.bld.json.gz"
-        meta = export_webgl_bundle(host, out_gz)
+        out_gz = web_dir / "skills" / f"{sname}.sgb.gz"
+        meta = export_sgb2_bundle(host, out_gz)
         replay_src = skill_verify_map[sname][2]
         skill_entries.append(
             {
@@ -431,7 +446,7 @@ def main() -> int:
                 },
                 "parts": meta["parts"],
                 "joints": meta["joints"],
-                "file": f"skills/{sname}.bld.json.gz",
+                "file": f"skills/{sname}.sgb.gz",
             }
         )
         print(f"  [ACCEPT] {sname:28s} | replay={replay_src.parent.name if replay_src else '-':20s} | {meta['bytes_gz']/1024:4.1f} KB")
@@ -448,8 +463,8 @@ def main() -> int:
             ("evolved", "Evolved (+ SG skills)", "Gemini 4 Hydrogen · Evolved API", b_evo),
             ("strong", "Strong (+ refinement)", "Gemini 4 Carbon / Neon · CLI", b_strong),
         ):
-            out_gz = web_dir / "comparisons" / f"{bid}_{tid}.bld.json.gz"
-            meta = export_webgl_bundle(b_obj, out_gz)
+            out_gz = web_dir / "comparisons" / f"{bid}_{tid}.sgb.gz"
+            meta = export_sgb2_bundle(b_obj, out_gz)
             tiers.append(
                 {
                     "tier": tid,
@@ -459,7 +474,7 @@ def main() -> int:
                     "joints": meta["joints"],
                     "triangles": meta["triangles"],
                     "shape_diversity_Db": round(shape_diversity_building(b_obj), 2),
-                    "file": f"comparisons/{bid}_{tid}.bld.json.gz",
+                    "file": f"comparisons/{bid}_{tid}.sgb.gz",
                 }
             )
         comparison_entries.append({"id": bid, "name": BUILDING_META[bid]["name"], "tiers": tiers})
@@ -470,15 +485,15 @@ def main() -> int:
         var_files = []
         for v_idx, v_params in enumerate(variants):
             obj_b = build_street_object_asset(cat, variant_index=v_idx)
-            out_gz = web_dir / "streets" / f"{cat}_v{v_idx}.bld.json.gz"
-            meta = export_webgl_bundle(obj_b, out_gz)
+            out_gz = web_dir / "streets" / f"{cat}_v{v_idx}.sgb.gz"
+            meta = export_sgb2_bundle(obj_b, out_gz)
             var_files.append(
                 {
                     "variant": v_idx,
                     "params": v_params,
                     "parts": meta["parts"],
                     "triangles": meta["triangles"],
-                    "file": f"streets/{cat}_v{v_idx}.bld.json.gz",
+                    "file": f"streets/{cat}_v{v_idx}.sgb.gz",
                 }
             )
         street_entries.append({"id": cat, "title": title, "variants": var_files})
@@ -511,16 +526,21 @@ def main() -> int:
         "comparisons": comparison_entries,
         "streets": street_entries,
     }
-    (web_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (web_dir / "manifest.json").write_text(json.dumps(manifest, separators=(",", ":")) + "\n", encoding="utf-8")
 
-    # Mirror into ~/src/site/static/public/singapore-city-agent/data/
+    # Mirror into ~/src/site/static/public/singapore-city-agent/data/ (preserving island/ tiles!)
     site_target = Path("/Users/yj/src/site/static/public/singapore-city-agent/data")
     if site_target.parent.parent.exists():
-        if site_target.exists():
-            shutil.rmtree(site_target)
-        shutil.copytree(web_dir, site_target)
+        site_target.mkdir(parents=True, exist_ok=True)
+        for sub in ("models", "code", "hierarchy", "skills", "comparisons", "streets"):
+            dst = site_target / sub
+            if dst.exists():
+                shutil.rmtree(dst)
+            if (web_dir / sub).exists():
+                shutil.copytree(web_dir / sub, dst)
+        shutil.copy2(web_dir / "manifest.json", site_target / "manifest.json")
         total_mb = sum(f.stat().st_size for f in site_target.rglob("*") if f.is_file()) / (1024 * 1024)
-        print(f"8. Mirrored all web assets into {site_target} ({total_mb:.2f} MB total compressed).")
+        print(f"8. Mirrored all SGB2 web assets into {site_target} ({total_mb:.2f} MB total compressed including island).")
 
     print("ALL DONE.")
     return 0

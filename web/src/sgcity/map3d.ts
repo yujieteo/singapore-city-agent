@@ -54,7 +54,14 @@ import {
   type StreetLabel,
   type TileBuildingRec,
 } from "./reticulate.ts";
-import { loadBldPayload, type BldPayload } from "./webgl.ts";
+import {
+  HERO_POS_QUANT_M,
+  HERO_VERT_STRIDE,
+  WIDE_GAMUT_GLSL,
+  buildHeroSgb2IndexedBuffers,
+  negotiateWideGamutCanvas,
+  type BuiltHeroBuffers,
+} from "./sgb2.ts";
 
 export type MapLookMode = "rgb" | "geometry" | "semantic" | "typology";
 
@@ -156,6 +163,8 @@ export interface BenchStats {
   visibleTiles: number;
   loadedTiles: number;
   heroUrdfsLoaded: number;
+  outputGamut: "display-p3" | "srgb";
+  lastHeroUploadMs: number;
   overviewBuildings: number;
   overviewTrees: number;
   gpuBytesMB: number;
@@ -229,6 +238,8 @@ const vec3 TYP_LUT[12] = vec3[12](
 `;
 
 const COMMON_FRAG_BODY = `
+${WIDE_GAMUT_GLSL}
+
 // Exact analytic box-filtered periodic pulse with clamped derivative width:
 // eliminates BOTH moire shimmer AND polygon-silhouette derivative spikes!
 float filteredPulse(float x, float duty) {
@@ -240,15 +251,9 @@ float filteredPulse(float x, float duty) {
   return clamp((ib - ia) / w, 0.0, 1.0);
 }
 
-vec3 acesToneMap(vec3 x) {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
-
 // Hardware bilinear 4-tap rotated-grid PCF via sampler2DShadow (16-sample effective quality!)
 float sampleShadowHW(vec3 worldPos, vec3 N, bool isGround) {
   if (uShadowEnabled == 0) return 1.0;
-  // Tight contact bias on flat ground (shadows anchor flush to every column & wall base),
-  // full normal-offset bias on vertical/sloped walls (eliminates acne & peter-panning)
   float nb = isGround ? 0.14 : uShadowNormalBias;
   vec3 biasedPos = worldPos + N * nb;
   vec4 lp = uLightVP * vec4(biasedPos, 1.0);
@@ -268,90 +273,94 @@ float sampleShadowHW(vec3 worldPos, vec3 N, bool isGround) {
   return mix(1.0, raw, fade);
 }
 
+vec3 p3ToLin2020(vec3 c) {
+  return MAT_P3_TO_REC2020 * decodeEotf(c);
+}
+
 vec4 shadeCityFragment(
-  vec3 worldPos, vec3 rawNorm, vec3 rgb, vec3 sem, vec3 typ, float style, float wallU, float vAO
+  vec3 worldPos, vec3 rawNorm, vec3 rgb, vec3 sem, vec3 typ, float style, float wallU, float vAO, float isLin2020
 ) {
-  vec3 N = normalize(rawNorm);
+  vec3 N;
+  if (dot(rawNorm, rawNorm) < 0.01) {
+    vec3 gn = cross(dFdx(worldPos), dFdy(worldPos));
+    N = (dot(gn, gn) > 1e-12) ? normalize(gn) : vec3(0.0, 1.0, 0.0);
+  } else {
+    N = normalize(rawNorm);
+  }
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(uCamPos - worldPos);
   int st = int(style + 0.5);
 
-  vec3 base = rgb;
   bool isGroundOrWater = (st == 0 || st == 6 || st == 7);
+  // Scene-referred linear ITU-R BT.2020 working space (D65)
+  vec3 base = (isLin2020 > 0.5) ? rgb : p3ToLin2020(rgb);
   if (uLook == 1) {
-    base = isGroundOrWater ? rgb : ((st == 8) ? vec3(0.38, 0.58, 0.32) : vec3(0.91, 0.90, 0.87));
+    base = isGroundOrWater ? base : ((st == 8) ? p3ToLin2020(vec3(0.32, 0.62, 0.28)) : vec3(0.76, 0.76, 0.74));
   } else if (uLook == 2) {
-    base = isGroundOrWater ? rgb : sem;
+    base = isGroundOrWater ? base : p3ToLin2020(sem);
   } else if (uLook == 3) {
-    base = isGroundOrWater ? rgb : typ;
+    base = isGroundOrWater ? base : p3ToLin2020(typ);
   }
 
-  // Continuous wallU analytic fwidth() Strong+Refinement facade detailing across ALL 12 SG typologies (zero moire!)
+  // Continuous wallU analytic fwidth() Strong+Refinement facade detailing across ALL 12 SG typologies (linear Rec. 2020!)
   float isWall = step(abs(N.y), 0.5);
-  if (uLook == 0 && isWall > 0.5) {
+  if (uLook == 0 && isWall > 0.5 && isLin2020 < 0.5) {
     if (st == 1) {
-      // HDB & MOE School facade: recessed glazing + sunlit window sill + precast joint lines
       float winV = filteredPulse((worldPos.y - 3.7) / 3.05 + 0.62, 0.46);
       float winH = filteredPulse(wallU / 3.2, 0.68);
       float sillV = filteredPulse((worldPos.y - 3.7) / 3.05 + 0.54, 0.08);
       float seamH = filteredPulse(wallU / 6.4, 0.04);
-      base = mix(base, base * 0.92, seamH * 0.35);
-      base = mix(base, vec3(0.95, 0.94, 0.90), sillV * winH * 0.35);
-      base = mix(base, vec3(0.18, 0.28, 0.38), winV * winH * 0.58);
+      base = mix(base, base * 0.86, seamH * 0.35);
+      base = mix(base, vec3(0.84, 0.83, 0.80), sillV * winH * 0.35);
+      base = mix(base, p3ToLin2020(vec3(0.16, 0.28, 0.40)), winV * winH * 0.62);
     } else if (st == 2) {
-      // CBD, Commercial Mall & MRT Station curtain wall: Fresnel tinted glazing + mullions + spandrels
       float spandrel = filteredPulse(worldPos.y / 3.8, 0.24);
       float mullion = filteredPulse(wallU / 1.9, 0.14);
       float fres = pow(1.0 - max(dot(N, V), 0.0), 2.4);
-      vec3 glassCol = mix(base, vec3(0.56, 0.76, 0.92), fres * 0.50);
-      base = mix(glassCol, vec3(0.77, 0.82, 0.86), max(spandrel * 0.52, mullion * 0.60));
+      vec3 glassCol = mix(base, p3ToLin2020(vec3(0.46, 0.76, 0.94)), fres * 0.50);
+      base = mix(glassCol, vec3(0.58, 0.62, 0.66), max(spandrel * 0.52, mullion * 0.60));
     } else if (st == 3) {
-      // Shophouse / Colonial: Peranakan timber louvered shutters + crisp white stucco architraves
       float shutV = filteredPulse((worldPos.y - 3.6) / 3.4 + 0.76, 0.56);
       float shutH = filteredPulse(wallU / 2.2, 0.52);
       float frameV = filteredPulse((worldPos.y - 3.6) / 3.4 + 0.72, 0.64);
       float frameH = filteredPulse(wallU / 2.2, 0.62);
-      base = mix(base, vec3(0.96, 0.95, 0.91), frameV * frameH * 0.42);
-      base = mix(base, vec3(0.15, 0.40, 0.27), shutV * shutH * 0.72);
+      base = mix(base, vec3(0.88, 0.88, 0.84), frameV * frameH * 0.42);
+      base = mix(base, p3ToLin2020(vec3(0.10, 0.44, 0.26)), shutV * shutH * 0.74);
     } else if (st == 9) {
-      // Industrial / JTC Flatted Factory: corrugated metal cladding + horizontal clerestory ribbon glazing
       float rib = filteredPulse(wallU / 0.85, 0.45);
       float clerV = filteredPulse((worldPos.y - 1.2) / 4.4 + 0.68, 0.30);
       float bayH = filteredPulse(wallU / 7.5, 0.08);
-      base *= mix(0.95, 1.03, rib);
-      base = mix(base, vec3(0.24, 0.34, 0.42), clerV * 0.56);
-      base = mix(base, vec3(0.84, 0.85, 0.86), bayH * 0.45);
+      base *= mix(0.92, 1.04, rib);
+      base = mix(base, p3ToLin2020(vec3(0.20, 0.34, 0.44)), clerV * 0.56);
+      base = mix(base, vec3(0.68, 0.69, 0.70), bayH * 0.45);
     } else if (st == 10) {
-      // Heritage Temple & Mosque masonry: ashlar stone coursing + tall arched/latticed sanctuary windows
       float courseV = filteredPulse(worldPos.y / 1.4, 0.07);
       float archV = filteredPulse((worldPos.y - 1.4) / 4.8 + 0.68, 0.52);
       float archH = filteredPulse(wallU / 3.4, 0.38);
-      base *= mix(1.0, 0.90, courseV * 0.45);
-      base = mix(base, vec3(0.26, 0.16, 0.14), archV * archH * 0.55);
+      base *= mix(1.0, 0.86, courseV * 0.45);
+      base = mix(base, p3ToLin2020(vec3(0.24, 0.14, 0.12)), archV * archH * 0.55);
     } else if (st == 11) {
-      // Contemporary Mixed-Use / Landed Residential: recessed glazed balcony bays + slab shadow lines
       float slabV = filteredPulse(worldPos.y / 3.3, 0.14);
       float winV = filteredPulse((worldPos.y - 0.4) / 3.3 + 0.64, 0.50);
       float winH = filteredPulse(wallU / 3.4, 0.64);
-      base = mix(base, vec3(0.94, 0.93, 0.90), slabV * 0.42);
-      base = mix(base, vec3(0.22, 0.33, 0.43), winV * winH * 0.56);
+      base = mix(base, vec3(0.84, 0.83, 0.80), slabV * 0.42);
+      base = mix(base, p3ToLin2020(vec3(0.18, 0.32, 0.44)), winV * winH * 0.56);
     }
   } else if (uLook == 0 && st == 7) {
-    // Rich multi-scale equatorial botanical ground dappling (rainforest & Botanic Gardens turf)
     float n1 = sin(worldPos.x * 0.016) * cos(worldPos.z * 0.016);
     float n2 = sin(worldPos.x * 0.058 + 1.1) * cos(worldPos.z * 0.058 - 0.6);
     float n3 = sin((worldPos.x + worldPos.z) * 0.006);
-    base *= (0.94 + 0.05 * n1 + 0.03 * n2 + 0.03 * n3);
+    base *= (0.94 + 0.06 * n1 + 0.03 * n2 + 0.03 * n3);
   }
 
   // Highlight picked building
   if (uSelRadius > 0.5 && !isGroundOrWater && st != 8) {
     if (length(worldPos.xz - uSelCenter) < uSelRadius) {
-      base = mix(base, vec3(0.96, 0.37, 0.08), 0.70);
+      base = mix(base, vec3(0.76, 0.14, 0.02), 0.72);
     }
   }
 
-  // Equatorial sunlight rig + hardware-PCF directional shadows
+  // Physically calibrated equatorial D65 sunlight + Rayleigh sky hemisphere + hardware PCF shadow in linear Rec. 2020
   vec3 sunDir = normalize(vec3(0.54, 0.76, 0.36));
   vec3 fillDir = normalize(vec3(-0.56, 0.36, -0.58));
   float ndl = max(dot(N, sunDir), 0.0);
@@ -359,18 +368,17 @@ vec4 shadeCityFragment(
   float hemi = N.y * 0.5 + 0.5;
   float shadow = (st == 5) ? 1.0 : sampleShadowHW(worldPos, N, isGroundOrWater);
 
-  vec3 skyCol = vec3(0.78, 0.89, 1.00);
-  vec3 bounceCol = vec3(0.54, 0.56, 0.51);
-  vec3 ambient = mix(bounceCol, skyCol, hemi) * 0.52;
+  vec3 skyCol = vec3(0.78, 0.90, 1.05);
+  vec3 bounceCol = vec3(0.42, 0.44, 0.40);
+  vec3 ambient = mix(bounceCol, skyCol, hemi) * 0.44;
 
   float heightAO = isGroundOrWater ? 1.0 : clamp(0.84 + 0.16 * clamp(worldPos.y / 14.0, 0.0, 1.0), 0.82, 1.0);
   float ao = vAO * heightAO;
-  // Crisp equatorial sunlight + cool sky-blue cast shadow contrast
-  vec3 sunLight = vec3(1.24, 1.15, 1.00) * (ndl * shadow * 0.92);
-  vec3 fillLight = vec3(0.46, 0.59, 0.76) * (fl * 0.22 + (1.0 - shadow) * 0.06);
-  vec3 col = base * (ambient * mix(0.84, 1.0, shadow) + sunLight + fillLight) * ao;
+  vec3 sunLight = vec3(1.16, 1.08, 0.96) * (ndl * shadow * 0.96);
+  vec3 fillLight = vec3(0.46, 0.60, 0.82) * (fl * 0.20 + (1.0 - shadow) * 0.06);
+  vec3 col = base * (ambient * mix(0.82, 1.0, shadow) + sunLight + fillLight) * ao;
 
-  // Deep azure-teal equatorial water with subtle Fresnel sky sheen & crisp sun glint
+  // Deep azure-teal equatorial water (Display P3 rich aqua!) with Fresnel sky sheen & sun glint
   if (st == 6) {
     vec3 waveN = normalize(vec3(
       sin(worldPos.x * 0.085 + uTime * 0.5) * 0.025,
@@ -379,20 +387,19 @@ vec4 shadeCityFragment(
     ));
     float fres = pow(1.0 - max(dot(waveN, V), 0.0), 3.0);
     vec3 H = normalize(sunDir + V);
-    float glint = pow(max(dot(waveN, H), 0.0), 96.0) * 0.34 * (0.25 + 0.75 * shadow);
-    col = mix(col, vec3(0.46, 0.72, 0.88), fres * 0.32) + vec3(1.0, 0.97, 0.90) * glint;
+    float glint = pow(max(dot(waveN, H), 0.0), 96.0) * 0.36 * (0.25 + 0.75 * shadow);
+    col = mix(col, vec3(0.24, 0.56, 0.82), fres * 0.32) + vec3(1.0, 0.97, 0.90) * glint;
   } else if (uLook == 0 && st == 2 && isWall > 0.5) {
     vec3 H = normalize(sunDir + V);
     col += vec3(0.95, 0.97, 1.0) * (pow(max(dot(N, H), 0.0), 42.0) * 0.22 * shadow);
   }
 
-  col = acesToneMap(col);
-
-  // Clean atmospheric perspective
+  // Linear Rec. 2020 atmospheric perspective before display transform
   float dist = length(uCamPos - worldPos);
-  float fog = smoothstep(15000.0, 58000.0, dist) * 0.46;
-  col = mix(col, vec3(0.88, 0.93, 0.97), fog);
-  return vec4(col, 1.0);
+  float fog = smoothstep(15000.0, 58000.0, dist) * 0.44;
+  col = mix(col, vec3(0.74, 0.84, 0.94), fog);
+
+  return vec4(rec2020LinearToDisplay(col, uOutputGamut), 1.0);
 }
 `;
 
@@ -490,6 +497,48 @@ void main() {
 }
 `;
 
+// 1c. Tier-3 Indexed SGB2 Hero URDF Vertex Shader (24B/vert: int16 posQ + exact float32 linear Rec.2020 color!)
+const HERO_VERT = `#version 300 es
+precision highp float;
+precision highp int;
+
+layout(location = 0) in vec3 aPosQ;
+layout(location = 1) in vec3 aRgb2020;
+layout(location = 2) in vec4 aMeta; // semId, typId, ao_u8, style
+
+uniform mat4 uViewProj;
+uniform vec2 uTileOrigin;
+uniform float uPosScale;
+
+out vec3 vWorld;
+out vec3 vNorm;
+out vec3 vRgb;
+out vec3 vSem;
+out vec3 vTyp;
+out float vStyle;
+out float vWallU;
+out float vAO;
+
+${LUT_GLSL}
+
+void main() {
+  vec3 wp = vec3(
+    aPosQ.x * uPosScale + uTileOrigin.x,
+    aPosQ.y * uPosScale,
+    aPosQ.z * uPosScale + uTileOrigin.y
+  );
+  vWorld = wp;
+  vNorm = vec3(0.0); // Zero normal triggers exact hardware dFdx/dFdy architectural face normal!
+  vRgb = aRgb2020;
+  vSem = SEM_LUT[clamp(int(aMeta.x + 0.5), 0, 7)];
+  vTyp = TYP_LUT[clamp(int(aMeta.y + 0.5), 0, 11)];
+  vAO = aMeta.z / 255.0;
+  vStyle = aMeta.w;
+  vWallU = 0.0;
+  gl_Position = uViewProj * vec4(wp, 1.0);
+}
+`;
+
 const MAIN_FRAG = `#version 300 es
 precision highp float;
 
@@ -503,6 +552,8 @@ in float vWallU;
 in float vAO;
 
 uniform int uLook;
+uniform int uOutputGamut;
+uniform int uIsLinear2020;
 uniform int uShadowEnabled;
 uniform float uShadowNormalBias;
 uniform float uShadowInvSize;
@@ -516,7 +567,7 @@ uniform highp sampler2DShadow uShadowMap;
 out vec4 fragColor;
 ${COMMON_FRAG_BODY}
 void main() {
-  fragColor = shadeCityFragment(vWorld, vNorm, vRgb, vSem, vTyp, vStyle, vWallU, vAO);
+  fragColor = shadeCityFragment(vWorld, vNorm, vRgb, vSem, vTyp, vStyle, vWallU, vAO, float(uIsLinear2020));
 }
 `;
 
@@ -854,14 +905,11 @@ function aabbInFrustum(
   return !(allL || allR || allB || allT || allN || allF);
 }
 
-function compileProgram(gl: WebGL2RenderingContext, vSrc: string, fSrc: string): WebGLProgram {
+function startCompileProgram(gl: WebGL2RenderingContext, vSrc: string, fSrc: string): WebGLProgram {
   const mk = (type: number, src: string) => {
     const sh = gl.createShader(type)!;
     gl.shaderSource(sh, src);
     gl.compileShader(sh);
-    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
-      throw new Error(`WebGL2 shader error: ${gl.getShaderInfoLog(sh)}`);
-    }
     return sh;
   };
   const vs = mk(gl.VERTEX_SHADER, vSrc);
@@ -872,10 +920,15 @@ function compileProgram(gl: WebGL2RenderingContext, vSrc: string, fSrc: string):
   gl.linkProgram(prog);
   gl.deleteShader(vs);
   gl.deleteShader(fs);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
-    throw new Error(`WebGL2 link error: ${gl.getProgramInfoLog(prog)}`);
-  }
   return prog;
+}
+
+function finalizePrograms(gl: WebGL2RenderingContext, progs: WebGLProgram[]): void {
+  for (const prog of progs) {
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error(`WebGL2 link error: ${gl.getProgramInfoLog(prog)}`);
+    }
+  }
 }
 
 interface MainUniforms {
@@ -884,6 +937,8 @@ interface MainUniforms {
   uTileOrigin: WebGLUniformLocation | null;
   uPosScale: WebGLUniformLocation | null;
   uLook: WebGLUniformLocation | null;
+  uOutputGamut: WebGLUniformLocation | null;
+  uIsLinear2020: WebGLUniformLocation | null;
   uShadowEnabled: WebGLUniformLocation | null;
   uShadowNormalBias: WebGLUniformLocation | null;
   uShadowInvSize: WebGLUniformLocation | null;
@@ -904,6 +959,8 @@ function getMainUniforms(gl: WebGL2RenderingContext, p: WebGLProgram): MainUnifo
     uTileOrigin: gl.getUniformLocation(p, "uTileOrigin"),
     uPosScale: gl.getUniformLocation(p, "uPosScale"),
     uLook: gl.getUniformLocation(p, "uLook"),
+    uOutputGamut: gl.getUniformLocation(p, "uOutputGamut"),
+    uIsLinear2020: gl.getUniformLocation(p, "uIsLinear2020"),
     uShadowEnabled: gl.getUniformLocation(p, "uShadowEnabled"),
     uShadowNormalBias: gl.getUniformLocation(p, "uShadowNormalBias"),
     uShadowInvSize: gl.getUniformLocation(p, "uShadowInvSize"),
@@ -966,78 +1023,21 @@ interface LoadedTile {
   lastUsed: number;
 }
 
+interface HeroIndexedBatch {
+  vao: WebGLVertexArrayObject;
+  vbo: WebGLBuffer;
+  ebo: WebGLBuffer;
+  indexCount: number;
+  indexType: number;
+  bytes: number;
+}
+
 interface HeroUrdfInstance {
   id: string;
   x: number;
   z: number;
-  batch: GpuBatch;
+  batch: HeroIndexedBatch;
   lastUsed: number;
-}
-
-function decodeBase64Bytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function buildHeroUrdfCompactBatch(
-  payload: BldPayload,
-  worldX: number,
-  worldZ: number,
-  scaleXZ = 1,
-  scaleY = 1,
-  yawDeg = 0,
-): CompactVertBuf {
-  const buf = new CompactVertBuf(8192, worldX, worldZ);
-  // Center hero model around its footprint (cx, minY=0, cz), scale to real OSM metric size, rotate by yawDeg, and quantize to 20 B/vert!
-  const bmin = payload.bounds.min;
-  const bmax = payload.bounds.max;
-  const ox = 0.5 * (bmin[0] + bmax[0]);
-  const oy = Math.max(-0.45, bmin[1]);
-  const oz = 0.5 * (bmin[2] + bmax[2]);
-  const yawRad = (yawDeg * Math.PI) / 180;
-  const cyaw = Math.cos(yawRad);
-  const syaw = Math.sin(yawRad);
-
-  for (const part of payload.parts) {
-    const vb = decodeBase64Bytes(part.vb64);
-    const qv = new Int16Array(vb.buffer, vb.byteOffset, part.nv * 3);
-    const ib = decodeBase64Bytes(part.ib64);
-    const indices =
-      part.itype === "u16"
-        ? new Uint16Array(ib.buffer, ib.byteOffset, part.nf * 3)
-        : new Uint32Array(ib.buffer, ib.byteOffset, part.nf * 3);
-
-    const [minx, miny, minz] = part.vmin;
-    const sx = (part.vmax[0] - minx) / 65534;
-    const sy = (part.vmax[1] - miny) / 65534;
-    const sz = (part.vmax[2] - minz) / 65534;
-
-    const verts = new Float32Array(part.nv * 3);
-    for (let i = 0; i < part.nv; i++) {
-      const lx = (minx + (qv[i * 3]! + 32767) * sx - ox) * scaleXZ;
-      const ly = Math.max(0.06, (miny + (qv[i * 3 + 1]! + 32767) * sy - oy) * scaleY);
-      const lz = (minz + (qv[i * 3 + 2]! + 32767) * sz - oz) * scaleXZ;
-      verts[i * 3] = worldX + lx * cyaw - lz * syaw;
-      verts[i * 3 + 1] = ly;
-      verts[i * 3 + 2] = worldZ + lx * syaw + lz * cyaw;
-    }
-
-    const semId = part.glass ? SEM_CURTAIN : part.sem.includes("roof") ? SEM_ROOF : SEM_WALL;
-    for (let f = 0; f < part.nf; f++) {
-      const i0 = indices[f * 3]! * 3;
-      const i1 = indices[f * 3 + 1]! * 3;
-      const i2 = indices[f * 3 + 2]! * 3;
-      buf.pushTri(
-        verts[i0]!, verts[i0 + 1]!, verts[i0 + 2]!, 0, 0.94,
-        verts[i1]!, verts[i1 + 1]!, verts[i1 + 2]!, 0, 0.94,
-        verts[i2]!, verts[i2 + 1]!, verts[i2 + 2]!, 0, 0.94,
-        part.rgb, 4, semId, 3,
-      );
-    }
-  }
-  return buf;
 }
 
 export class SingaporeMap3D {
@@ -1053,6 +1053,7 @@ export class SingaporeMap3D {
   private dprCap: number;
 
   private meshProg: WebGLProgram | null = null;
+  private heroProg: WebGLProgram | null = null;
   private reticInstProg: WebGLProgram | null = null;
   private instBldgProg: WebGLProgram | null = null;
   private instTreeProg: WebGLProgram | null = null;
@@ -1062,9 +1063,12 @@ export class SingaporeMap3D {
   private shInstTreeProg: WebGLProgram | null = null;
 
   private uMesh!: MainUniforms;
+  private uHero!: MainUniforms;
   private uReticInst!: MainUniforms;
   private uInstBldg!: MainUniforms;
   private uInstTree!: MainUniforms;
+  readonly outputGamut: "display-p3" | "srgb" = "srgb";
+  private lastHeroUploadMs = 0;
   private uShMeshLightVP: WebGLUniformLocation | null = null;
   private uShMeshOrigin: WebGLUniformLocation | null = null;
   private uShMeshScale: WebGLUniformLocation | null = null;
@@ -1127,6 +1131,7 @@ export class SingaporeMap3D {
   private nextWorkerIdx = 0;
   private workerSeq = 0;
   private workerPending = new Map<number, (built: BuiltTileBuffers | null) => void>();
+  private heroPending = new Map<number, (hero: BuiltHeroBuffers | null) => void>();
 
   private targetX = 3600;
   private targetZ = 7550;
@@ -1189,6 +1194,8 @@ export class SingaporeMap3D {
     });
     if (!gl) return;
     this.gl = gl;
+    gl.getExtension("KHR_parallel_shader_compile");
+    (this as { outputGamut: "display-p3" | "srgb" }).outputGamut = negotiateWideGamutCanvas(gl);
 
     this.initGpuState(gl);
     this.initWorker();
@@ -1214,16 +1221,23 @@ export class SingaporeMap3D {
   }
 
   private initGpuState(gl: WebGL2RenderingContext): void {
-    this.meshProg = compileProgram(gl, MESH_VERT, MAIN_FRAG);
-    this.reticInstProg = compileProgram(gl, RETIC_INST_VERT, MAIN_FRAG);
-    this.instBldgProg = compileProgram(gl, INST_BLDG_VERT, MAIN_FRAG);
-    this.instTreeProg = compileProgram(gl, INST_TREE_VERT, MAIN_FRAG);
-    this.shMeshProg = compileProgram(gl, SHADOW_MESH_VERT, DEPTH_ONLY_FRAG);
-    this.shReticInstProg = compileProgram(gl, SHADOW_RETIC_INST_VERT, DEPTH_ONLY_FRAG);
-    this.shInstBldgProg = compileProgram(gl, SHADOW_INST_BLDG_VERT, DEPTH_ONLY_FRAG);
-    this.shInstTreeProg = compileProgram(gl, SHADOW_INST_TREE_VERT, DEPTH_ONLY_FRAG);
+    // Two-phase parallel shader compilation (KHR_parallel_shader_compile compiles all 9 programs concurrently!)
+    this.meshProg = startCompileProgram(gl, MESH_VERT, MAIN_FRAG);
+    this.heroProg = startCompileProgram(gl, HERO_VERT, MAIN_FRAG);
+    this.reticInstProg = startCompileProgram(gl, RETIC_INST_VERT, MAIN_FRAG);
+    this.instBldgProg = startCompileProgram(gl, INST_BLDG_VERT, MAIN_FRAG);
+    this.instTreeProg = startCompileProgram(gl, INST_TREE_VERT, MAIN_FRAG);
+    this.shMeshProg = startCompileProgram(gl, SHADOW_MESH_VERT, DEPTH_ONLY_FRAG);
+    this.shReticInstProg = startCompileProgram(gl, SHADOW_RETIC_INST_VERT, DEPTH_ONLY_FRAG);
+    this.shInstBldgProg = startCompileProgram(gl, SHADOW_INST_BLDG_VERT, DEPTH_ONLY_FRAG);
+    this.shInstTreeProg = startCompileProgram(gl, SHADOW_INST_TREE_VERT, DEPTH_ONLY_FRAG);
+    finalizePrograms(gl, [
+      this.meshProg, this.heroProg, this.reticInstProg, this.instBldgProg, this.instTreeProg,
+      this.shMeshProg, this.shReticInstProg, this.shInstBldgProg, this.shInstTreeProg,
+    ]);
 
     this.uMesh = getMainUniforms(gl, this.meshProg);
+    this.uHero = getMainUniforms(gl, this.heroProg);
     this.uReticInst = getMainUniforms(gl, this.reticInstProg);
     this.uInstBldg = getMainUniforms(gl, this.instBldgProg);
     this.uInstTree = getMainUniforms(gl, this.instTreeProg);
@@ -1301,7 +1315,14 @@ export class SingaporeMap3D {
     for (let i = 0; i < poolSize; i++) {
       try {
         const w = new Worker("/kit/sgcity-worker.js");
-        w.onmessage = (ev: MessageEvent<{ id: number; ok: boolean; built?: BuiltTileBuffers }>) => {
+        w.onmessage = (ev: MessageEvent<{ id: number; type?: string; ok: boolean; built?: BuiltTileBuffers; hero?: BuiltHeroBuffers }>) => {
+          if (ev.data.type === "hero") {
+            const hcb = this.heroPending.get(ev.data.id);
+            if (!hcb) return;
+            this.heroPending.delete(ev.data.id);
+            hcb(ev.data.ok && ev.data.hero ? ev.data.hero : null);
+            return;
+          }
           const cb = this.workerPending.get(ev.data.id);
           if (!cb) return;
           this.workerPending.delete(ev.data.id);
@@ -1319,7 +1340,7 @@ export class SingaporeMap3D {
   }
 
   private fetchAndBuildTile(meta: TileMeta): { id: number; workerIdx: number; promise: Promise<BuiltTileBuffers | null> } {
-    const url = `${this.dataRoot}/${meta.f}?v=8`;
+    const url = `${this.dataRoot}/${meta.f}?v=9`;
     const highDetail = !this.isMobile;
     const id = ++this.workerSeq;
     if (this.workers.length > 0) {
@@ -1392,6 +1413,8 @@ export class SingaporeMap3D {
           visibleTiles: this.lastVisibleTiles,
           loadedTiles: this.loadedTiles.size,
           heroUrdfsLoaded: this.heroUrdfs.size,
+          outputGamut: this.outputGamut,
+          lastHeroUploadMs: Number(this.lastHeroUploadMs.toFixed(2)),
           overviewBuildings: this.totalOverviewBuildings,
           overviewTrees: this.totalOverviewTrees,
           gpuBytesMB: Number(totalMB.toFixed(2)),
@@ -1919,6 +1942,65 @@ export class SingaporeMap3D {
     this.tileVersion++;
   }
 
+  private fetchHeroSgb2OffThread(pin: HeroPin & { x: number; z: number }): Promise<BuiltHeroBuffers | null> {
+    const url = `${this.dataRoot}/${pin.file}?v=9`;
+    const scaleXZ = pin.mapScaleXZ ?? 1;
+    const scaleY = pin.mapScaleY ?? 1;
+    const yawDeg = pin.mapYawDeg ?? 0;
+    if (this.workers.length > 0) {
+      const id = ++this.workerSeq;
+      const w = this.workers[this.nextWorkerIdx++ % this.workers.length]!;
+      return new Promise<BuiltHeroBuffers | null>((resolve) => {
+        this.heroPending.set(id, resolve);
+        w.postMessage({ type: "loadHero", id, heroId: pin.id, url, scaleXZ, scaleY, yawDeg });
+      });
+    }
+    return (async () => {
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) return null;
+        const clean = url.split("?")[0]!;
+        const rawBuf = clean.endsWith(".gz")
+          ? await new Response(resp.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()
+          : await resp.arrayBuffer();
+        return buildHeroSgb2IndexedBuffers(rawBuf, scaleXZ, scaleY, yawDeg);
+      } catch {
+        return null;
+      }
+    })();
+  }
+
+  private createHeroIndexedBatch(hero: BuiltHeroBuffers): HeroIndexedBatch | null {
+    const gl = this.gl;
+    if (!gl || hero.vertCount === 0 || hero.idxCount === 0) return null;
+    const t0 = performance.now();
+    const vao = gl.createVertexArray()!;
+    const vbo = gl.createBuffer()!;
+    const ebo = gl.createBuffer()!;
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, hero.vertBuf, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, hero.idxBuf, gl.STATIC_DRAW);
+
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.SHORT, false, HERO_VERT_STRIDE, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, HERO_VERT_STRIDE, 8);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, false, HERO_VERT_STRIDE, 20);
+    gl.bindVertexArray(null);
+    this.lastHeroUploadMs = performance.now() - t0;
+    return {
+      vao,
+      vbo,
+      ebo,
+      indexCount: hero.idxCount,
+      indexType: hero.idxU32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT,
+      bytes: hero.vertBuf.byteLength + hero.idxBuf.byteLength,
+    };
+  }
+
   private ensureVisibleTiles(focusX = this.targetX, focusZ = this.targetZ, focusDist = this.dist): void {
     if (!this.overview) return;
     if (focusDist > 8500) return;
@@ -1992,18 +2074,10 @@ export class SingaporeMap3D {
         }
         if (this.loadingHeroes.has(pin.id) || this.loadingHeroes.size >= maxHeroFetch) continue;
         this.loadingHeroes.add(pin.id);
-        void loadBldPayload(`${this.dataRoot}/${pin.file}?v=8`)
-          .then((payload) => {
-            if (this.disposed) return;
-            const cbuf = buildHeroUrdfCompactBatch(
-              payload,
-              pin.x,
-              pin.z,
-              pin.mapScaleXZ ?? 1,
-              pin.mapScaleY ?? 1,
-              pin.mapYawDeg ?? 0,
-            );
-            const batch = this.createQuantizedBatch(cbuf.toTrimmedBuffer(), cbuf.vertCount);
+        void this.fetchHeroSgb2OffThread(pin)
+          .then((hero) => {
+            if (this.disposed || !hero) return;
+            const batch = this.createHeroIndexedBatch(hero);
             if (!batch) return;
             this.heroUrdfs.set(pin.id, { id: pin.id, x: pin.x, z: pin.z, batch, lastUsed: this.frameCounter });
             this.evictOldHeroes();
@@ -2095,7 +2169,11 @@ export class SingaporeMap3D {
     while (this.heroUrdfs.size > maxH && sorted.length > 0) {
       const victim = sorted.shift()!;
       this.heroUrdfs.delete(victim.id);
-      if (gl) { gl.deleteVertexArray(victim.batch.vao); gl.deleteBuffer(victim.batch.vbo); }
+      if (gl) {
+        gl.deleteVertexArray(victim.batch.vao);
+        gl.deleteBuffer(victim.batch.vbo);
+        gl.deleteBuffer(victim.batch.ebo);
+      }
     }
   }
 
@@ -2493,14 +2571,15 @@ export class SingaporeMap3D {
         drawCalls++;
         tris += lt.bldgBatch.count / 3;
       }
-      // Tier-3 Hero URDF landmarks (20B quantized tile-local around hero origin)
+      // Tier-3 Indexed SGB2 Hero URDF landmarks (24B quantized around hero origin -> indexed shadow draw!)
       gl.disable(gl.CULL_FACE);
+      gl.uniform1f(this.uShMeshScale, HERO_POS_QUANT_M);
       for (const hu of this.heroUrdfs.values()) {
         gl.uniform2f(this.uShMeshOrigin, hu.x, hu.z);
         gl.bindVertexArray(hu.batch.vao);
-        gl.drawArrays(gl.TRIANGLES, 0, hu.batch.count);
+        gl.drawElements(gl.TRIANGLES, hu.batch.indexCount, hu.batch.indexType, 0);
         drawCalls++;
-        tris += hu.batch.count / 3;
+        tris += hu.batch.indexCount / 3;
       }
       gl.enable(gl.CULL_FACE);
 
@@ -2581,11 +2660,13 @@ export class SingaporeMap3D {
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.tileMaskTex);
 
-    const bindMainUniforms = (prog: WebGLProgram, u: MainUniforms) => {
+    const bindMainUniforms = (prog: WebGLProgram, u: MainUniforms, isLinear2020 = 0) => {
       gl.useProgram(prog);
       gl.uniformMatrix4fv(u.uViewProj, false, vp);
       gl.uniformMatrix4fv(u.uLightVP, false, lightVP);
       gl.uniform1i(u.uLook, lookIdx);
+      gl.uniform1i(u.uOutputGamut, this.outputGamut === "display-p3" ? 1 : 0);
+      gl.uniform1i(u.uIsLinear2020, isLinear2020);
       gl.uniform1i(u.uShadowEnabled, shadowEnabled ? 1 : 0);
       gl.uniform1f(u.uShadowNormalBias, normalBias);
       gl.uniform1f(u.uShadowInvSize, 1.0 / this.shadowSize);
@@ -2661,13 +2742,21 @@ export class SingaporeMap3D {
       gl.uniform2f(this.uMesh.uTileOrigin, lt.meta.ox, lt.meta.oz);
       drawBatch(lt.bldgBatch);
     }
-    // Tier-3 Hero URDF landmarks (20B quantized around hero origin, double-sided for thin canopies & petals)
-    gl.disable(gl.CULL_FACE);
-    for (const hu of this.heroUrdfs.values()) {
-      gl.uniform2f(this.uMesh.uTileOrigin, hu.x, hu.z);
-      drawBatch(hu.batch);
+    // Tier-3 Indexed SGB2 Hero URDF landmarks (24B/vert exact linear Rec.2020 color + indexed EBO!)
+    if (this.heroProg && this.heroUrdfs.size > 0) {
+      bindMainUniforms(this.heroProg, this.uHero, 1);
+      gl.uniform1f(this.uHero.uPosScale, HERO_POS_QUANT_M);
+      gl.disable(gl.CULL_FACE);
+      for (const hu of this.heroUrdfs.values()) {
+        gl.uniform2f(this.uHero.uTileOrigin, hu.x, hu.z);
+        gl.bindVertexArray(hu.batch.vao);
+        gl.drawElements(gl.TRIANGLES, hu.batch.indexCount, hu.batch.indexType, 0);
+        drawCalls++;
+        tris += hu.batch.indexCount / 3;
+      }
+      gl.enable(gl.CULL_FACE);
+      bindMainUniforms(this.meshProg, this.uMesh, 0);
     }
-    gl.enable(gl.CULL_FACE);
     gl.uniform2f(this.uMesh.uTileOrigin, 0, 0);
     gl.uniform1f(this.uMesh.uPosScale, 1.0);
     if (this.dist > 1400) drawBatch(this.pinBatch);

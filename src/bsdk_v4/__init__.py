@@ -16,7 +16,7 @@ from bsdk_v4.building import (
     roof_slot,
     wall_slot,
 )
-from bsdk_v4.export import build_webgl_payload, export_urdf, export_webgl_bundle
+from bsdk_v4.export import build_webgl_payload, export_sgb2_bundle, export_urdf, export_webgl_bundle
 from bsdk_v4.kernel import geometry
 from bsdk_v4.materials import (
     Material,

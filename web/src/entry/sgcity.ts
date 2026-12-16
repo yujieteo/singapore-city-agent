@@ -21,9 +21,10 @@ import {
   type PickedBuilding,
 } from "../sgcity/map3d.ts";
 import { BldViewer, loadBldPayload, type BldPayload, type LookMode } from "../sgcity/webgl.ts";
+import { rec2020LinearToDisplayTs } from "../sgcity/sgb2.ts";
 
 const DATA_ROOT = "/singapore-city-agent/data";
-const ASSET_VER = "v8";
+const ASSET_VER = "v9";
 
 interface BuildingEntry {
   id: string;
@@ -49,8 +50,9 @@ interface BuildingEntry {
   shape_diversity_Db: number;
   articulation_ok: number;
   file: string;
-  code: string;
-  spec: Record<string, unknown>;
+  code_file?: string;
+  code?: string;
+  spec?: Record<string, unknown>;
 }
 
 interface DistrictEntry {
@@ -810,7 +812,8 @@ function setupMainViewer(manifest: Manifest): (id: string) => void {
     legendEl.classList.remove("sgc-hidden");
     legendEl.innerHTML = payload.semantics
       .map((cls) => {
-        const rgb = payload.semantic_colors[cls] ?? [0.7, 0.7, 0.7];
+        const lin20 = payload.semantic_colors[cls] ?? [0.45, 0.45, 0.45];
+        const rgb = rec2020LinearToDisplayTs(lin20, "srgb");
         const cssRgb = `rgb(${Math.round(rgb[0] * 255)}, ${Math.round(rgb[1] * 255)}, ${Math.round(rgb[2] * 255)})`;
         return `<span class="sgc-leg-item"><span class="sgc-swatch" data-css="background:${cssRgb}"></span>${escapeHtml(cls.replaceAll("_", " "))}</span>`;
       })
@@ -848,11 +851,30 @@ function setupMainViewer(manifest: Manifest): (id: string) => void {
         <span>Triangles: ${fmtInt(b.triangles)}</span>
         <span>Shape diversity D<sub>b</sub>: ${b.shape_diversity_Db}</span>
       </div>
-      <details>
+      <details data-code-file="${escapeHtml(b.code_file ?? "")}">
         <summary>Inspect executable <code>building.py</code> &amp; <code>spec.json</code></summary>
-        <pre class="sgc-code">${escapeHtml(b.code)}</pre>
-        <pre class="sgc-code">${escapeHtml(JSON.stringify(b.spec, null, 2))}</pre>
+        <pre class="sgc-code">${b.code ? escapeHtml(b.code) : "Click to load building.py & spec.json…"}</pre>
+        <pre class="sgc-code">${b.spec ? escapeHtml(JSON.stringify(b.spec, null, 2)) : ""}</pre>
       </details>`;
+    const det = metaBox.querySelector<HTMLDetailsElement>("details[data-code-file]");
+    if (det && !b.code && b.code_file) {
+      let loaded = false;
+      det.addEventListener("toggle", () => {
+        if (!det.open || loaded) return;
+        loaded = true;
+        const pres = det.querySelectorAll<HTMLPreElement>("pre.sgc-code");
+        void fetchGzipJson<{ code: string; spec: Record<string, unknown> }>(`${DATA_ROOT}/${b.code_file}?v=${ASSET_VER}`)
+          .then((res) => {
+            b.code = res.code;
+            b.spec = res.spec;
+            if (pres[0]) pres[0].textContent = res.code;
+            if (pres[1]) pres[1].textContent = JSON.stringify(res.spec, null, 2);
+          })
+          .catch(() => {
+            if (pres[0]) pres[0].textContent = "Could not load building source.";
+          });
+      });
+    }
   };
 
   const selectById = async (id: string) => {
@@ -867,7 +889,7 @@ function setupMainViewer(manifest: Manifest): (id: string) => void {
       viewer.loadPayload(payload);
       viewer.setArticulation(Number(slider.value));
       renderLegend(payload);
-      hud.textContent = `${payload.name} · ${fmtInt(payload.stats.parts)} parts · ${fmtInt(payload.stats.joints)} moving joints · ${fmtInt(payload.stats.triangles)} tris`;
+      hud.textContent = `${payload.name} · ${fmtInt(payload.stats.parts)} parts · ${fmtInt(payload.stats.joints)} moving joints · ${fmtInt(payload.stats.triangles)} tris · ${viewer.outputGamut === "display-p3" ? "Display P3" : "sRGB"}`;
     } catch (err) {
       hud.textContent = `Failed to load ${found.item.id}: ${String(err)}`;
     }
